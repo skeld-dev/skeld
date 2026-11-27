@@ -19,10 +19,13 @@ export type Kind =
   | 'exposed';
 
 /**
- * A data class: `secret` for passwords, tokens and keys; `personal` for data about a person.
- * An error under a marked value reports one issue at its path and names no key or item inside it.
+ * A data class: `secret` for passwords, tokens and keys; `personal` for data about a person; `public` for neither.
+ * An error under a `secret` or `personal` value reports one issue at its path; `public` is written in full like no class.
  */
-export type Sensitivity = 'secret' | 'personal';
+export type Sensitivity = 'secret' | 'personal' | 'public';
+
+/** The data classes an object, array, record or union takes; it covers every child, so `public` is never one. */
+export type ContainerSensitivity = 'secret' | 'personal';
 
 /** One validation failure, as `~standard.validate` reports it. */
 export interface Issue {
@@ -77,7 +80,7 @@ export type Sealed<T, S> = S extends 'secret' ? Secret<T> : T;
 /** The options of `t.boolean`, `t.null` and `t.union`. */
 export interface NodeOptions {
   /**
-   * The value's data class.
+   * The value's data class; on `t.union` only `secret` or `personal`, which covers every member.
    * A `secret` value reaches a handler as `Secret<T>`; `listen` refuses it in a response unless `t.exposed` wraps it.
    */
   readonly sensitivity?: Sensitivity;
@@ -133,10 +136,10 @@ export type ArrayOptions = (
   /** Fewest items; above `maxItems` it makes `listen` refuse the route (`INVALID_BOUND`). */
   readonly minItems?: number;
   /**
-   * The array's data class, which covers every item.
+   * The array's data class, `secret` or `personal`, which covers every item.
    * A `secret` array reaches a handler as `Secret<T>`; `listen` refuses it in a response unless `t.exposed` wraps it.
    */
-  readonly sensitivity?: Sensitivity;
+  readonly sensitivity?: ContainerSensitivity;
 };
 
 /** The options of `t.record`: a `maxProperties`, or a reason in `unbounded`. */
@@ -159,10 +162,10 @@ export type RecordOptions = (
     }
 ) & {
   /**
-   * The record's data class, which covers its keys and values.
-   * A key schema carries no class of its own (`t.record` throws `TypeError`); a `secret` record arrives as `Secret<T>`.
+   * The record's data class, `secret` or `personal`, which covers its keys and values.
+   * A key schema may be `personal` or `public` (`secret` throws `TypeError`); a `secret` record arrives as `Secret<T>`.
    */
-  readonly sensitivity?: Sensitivity;
+  readonly sensitivity?: ContainerSensitivity;
 };
 
 /** The options of `t.integer` and `t.number`. */
@@ -186,10 +189,10 @@ export interface ObjectOptions {
    */
   readonly open?: string;
   /**
-   * The object's data class, which protects every property inside it.
+   * The object's data class, `secret` or `personal`, which protects every property inside it.
    * `t.pick`, `t.omit`, `t.partial` and `t.extend` keep it; a `secret` object reaches a handler as `Secret<T>`.
    */
-  readonly sensitivity?: Sensitivity;
+  readonly sensitivity?: ContainerSensitivity;
 }
 
 /** The options of `t.partial`. */
@@ -301,7 +304,7 @@ export interface RecordSchema<V extends Schema = Schema, T = Record<string, V['~
   extends Schema<T, Record<string, V['~wire']>> {
   /** The schema's kind. */
   readonly kind: 'record';
-  /** The schema every key must pass; it carries no data class. */
+  /** The schema every key must pass; a `personal` one keeps each key's text out of logs and validation details. */
   readonly key: StringSchema;
   /** The schema every value must pass. */
   readonly value: V;
@@ -374,7 +377,7 @@ export type Finish = (value: unknown) => unknown;
 export type FinishMode = 'wrap' | 'raw';
 
 export interface Finding {
-  readonly code: 'UNBOUNDED_FIELD' | 'INVALID_BOUND' | 'SECRET_IN_RESPONSE' | 'NESTED_TOO_DEEP';
+  readonly code: 'UNBOUNDED_FIELD' | 'INVALID_BOUND' | 'SECRET_IN_RESPONSE' | 'NESTED_TOO_DEEP' | 'UNCLASSIFIED_FIELD';
   readonly pointer: string;
   readonly message: string;
 }

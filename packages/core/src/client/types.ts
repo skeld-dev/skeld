@@ -23,6 +23,22 @@ export interface ClientOptions {
    * A call rejects HttpError `CREDENTIAL_UNAVAILABLE`, sending nothing, when the token function fails or breaks its grammar.
    */
   readonly credential?: ClientCredential;
+  /**
+   * The most milliseconds a call takes, from sending the request to its checked body; `false` sets none (default 30,000).
+   * Past it the request is aborted and the call rejects HttpError `TIMEOUT`; `createClient` throws `TypeError` past 2^31-1.
+   */
+  readonly timeoutMs?: number | false;
+}
+
+/** The options of one call, given after its input. */
+export interface CallOptions {
+  /** Ends the call: its request and body read are aborted and it rejects with the signal's reason. */
+  readonly signal?: AbortSignal;
+  /**
+   * This call's time limit in milliseconds, replacing the client's `timeoutMs`; `false` sets none.
+   * The call rejects with `TypeError` unless it is `false` or an integer from 1 to 2,147,483,647.
+   */
+  readonly timeoutMs?: number | false;
 }
 
 /**
@@ -476,15 +492,15 @@ export type CallResult<R extends RouteDefinition> =
 
 /**
  * The function a client gives for one route.
- * It resolves for every status from 200 to 599; it rejects with HttpError `NETWORK`, `INVALID_RESPONSE` or `RESPONSE_TOO_LARGE`.
+ * It resolves for every status from 200 to 599; it rejects with HttpError `NETWORK`, `TIMEOUT`, `INVALID_RESPONSE` or `RESPONSE_TOO_LARGE`.
  */
 export type RouteCall<R extends RouteDefinition> = R extends
   | { readonly params: Schema }
   | { readonly query: Schema }
   | { readonly headers: Schema }
   | { readonly body: Schema }
-  ? (input: CallInput<R>) => Promise<CallResult<R>>
-  : (input?: Empty) => Promise<CallResult<R>>;
+  ? (input: CallInput<R>, options?: CallOptions) => Promise<CallResult<R>>
+  : (input?: Empty, options?: CallOptions) => Promise<CallResult<R>>;
 
 /** A typed client: one `RouteCall` per route name of the contract. */
 export type Client<C extends ContractRoutes> = { readonly [K in keyof C]: RouteCall<C[K]> };

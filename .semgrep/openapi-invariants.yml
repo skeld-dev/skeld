@@ -1,0 +1,32 @@
+rules:
+  - id: openapi-imports-beyond-allowed
+    languages: [ typescript ]
+    severity: ERROR
+    message: >-
+      packages/openapi/src imports something other than @skeld/core/contract, @skeld/core/schema or a
+      relative file; the generator builds a document from the declaration alone and does no I/O.
+    paths:
+      include:
+        - "/packages/openapi/src/"
+      exclude:
+        - "**/dist/**"
+        - "**/.tsout/**"
+    patterns:
+      - pattern-either:
+          - pattern: import '$MOD';
+          - pattern: import $X from '$MOD';
+          - pattern: import * as $X from '$MOD';
+          - pattern: import { ... } from '$MOD';
+          - pattern: import $X, { ... } from '$MOD';
+          - pattern: import $X = require('$MOD');
+          - pattern: import('$MOD')
+          - pattern: require('$MOD')
+          - pattern: export * from '$MOD';
+          - pattern: export * as $X from '$MOD';
+          - pattern: export { ... } from '$MOD';
+          - pattern: $P.getBuiltinModule('$MOD')
+      - metavariable-regex:
+          metavariable: $MOD
+          regex: ^(?!\.{1,2}/|@skeld/core/(contract|schema)$)
+    metadata:
+      category: security

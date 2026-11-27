@@ -1,10 +1,10 @@
-// Does:  Writes a classified value as JSON text under its schema: declared keys only, markers for what may not show.
+// Does:  Writes a classified value or a request part under its schema: declared keys only, markers for what is hidden.
 // Holds: The value is read only through own data-property descriptors after a Proxy test; none of its code runs.
 
 import { isProxy } from 'node:util/types';
 import { compileCheck } from '../schema/check.ts';
 import { isModelSchema } from '../schema/node.ts';
-import { reached } from '../schema/sensitivity.ts';
+import { type Hiding, hiding, keyText, reached } from '../schema/sensitivity.ts';
 import type {
   ArraySchema,
   BooleanSchema,
@@ -15,12 +15,12 @@ import type {
   ObjectSchema,
   RecordSchema,
   Schema,
-  Sensitivity,
   StringSchema,
   UnionSchema,
 } from '../schema/types.ts';
 import { escapeText } from './escape.ts';
 import {
+  FIELDS_MAX,
   INVALID_MARKER,
   NAME_UNITS,
   NODES_MAX,
@@ -30,6 +30,7 @@ import {
   TRUNCATED_MARKER,
   UNCLASSIFIED_MARKER,
 } from './limits.ts';
+import type { EncodedFields, PartSchema } from './shapes.ts';
 
 const SECRET = `"${SECRET_MARKER}"`;
 const PERSONAL = `"${PERSONAL_MARKER}"`;
@@ -52,7 +53,7 @@ interface CopyBudget extends Budget {
   truncated: boolean;
 }
 
-function markerOf(sensitivity: Sensitivity): string {
+function markerOf(sensitivity: Hiding): string {
   return sensitivity === 'secret' ? SECRET : PERSONAL;
 }
 
@@ -160,15 +161,19 @@ function projectNode(schema: Schema, value: unknown, budget: Budget): string | n
     case 'integer':
     case 'number':
     case 'boolean':
-    case 'null':
+    case 'null': {
       budget.left -= 1;
-      return schema.sensitivity === undefined ? scalarText(schema, value) : markerOf(schema.sensitivity);
+      const mark = hiding(schema.sensitivity);
+      return mark === undefined ? scalarText(schema, value) : markerOf(mark);
+    }
     case 'object':
     case 'array':
     case 'record':
-    case 'union':
+    case 'union': {
       budget.left -= 1;
-      return schema.sensitivity === undefined ? containerText(schema, value, budget) : markerOf(schema.sensitivity);
+      const mark = hiding(schema.sensitivity);
+      return mark === undefined ? containerText(schema, value, budget) : markerOf(mark);
+    }
   }
 }
 
@@ -242,16 +247,18 @@ function arrayText(schema: ArraySchema, value: object, budget: Budget): string {
 }
 
 function recordText(schema: RecordSchema, value: object, budget: Budget): string {
+  const mark = hiding(schema.key.sensitivity);
   const entries: string[] = [];
-  for (const key of Object.keys(value)) {
+  for (const [index, key] of Object.keys(value).entries()) {
+    const name = nameOf(keyText(mark, key, index + 1));
     if (budget.left === 0) {
-      entries.push(`${nameOf(key)}:${TRUNCATED}`);
+      entries.push(`${name}:${TRUNCATED}`);
       break;
     }
     const item = own(value, key);
     const text = projectNode(schema.value, item, budget);
     if (text !== null) {
-      entries.push(`${nameOf(key)}:${text}`);
+      entries.push(`${name}:${text}`);
     }
   }
   return `{${entries.join(',')}}`;
@@ -261,4 +268,57 @@ function recordText(schema: RecordSchema, value: object, budget: Budget): string
 // Holds: A node marked secret or personal is written as its marker before its value is looked at.
 export function projectClassified(schema: Schema | null, value: unknown): string | null {
   return schema === null ? UNCLASSIFIED : projectNode(schema, value, { left: NODES_MAX });
+}
+
+// Does:  The node a part's projection applies to its value, through optional and exposed, which count no node.
+function unwrapped(schema: Schema): Schema {
+  return isModelSchema(schema) && (schema.kind === 'optional' || schema.kind === 'exposed')
+    ? unwrapped(schema.inner)
+    : schema;
+}
+
+// Does:  Writes a whole request part as log fields: an unmarked object's or record's keys, else one field named for it.
+// Holds: Each written value is what request.classified(part) writes for it, under the same NODES_MAX budget.
+export function projectPart(part: PartSchema, value: object): EncodedFields {
+  const node = unwrapped(part.whole);
+  if (
+    !isModelSchema(node) ||
+    (node.kind !== 'object' && node.kind !== 'record') ||
+    hiding(node.sensitivity) !== undefined ||
+    !readable(value) ||
+    Array.isArray(value)
+  ) {
+    const text = projectClassified(part.whole, value);
+    return { members: text === null ? [] : [`${nameOf(part.name)}:${text}`], omitted: 0 };
+  }
+  const entries: readonly [string, Schema][] =
+    node.kind === 'object' ? Object.entries(node.properties) : Object.keys(value).map((key) => [key, node.value]);
+  // Why: An object part's keys are its declared ones; only a record's key schema can be personal.
+  const mark = node.kind === 'record' ? hiding(node.key.sensitivity) : undefined;
+  // Why: The part's own node counts against the budget, as it does when request.classified projects it.
+  const budget: Budget = { left: NODES_MAX - 1 };
+  const members: string[] = [];
+  let omitted = 0;
+  let position = 0;
+  for (const [key, property] of entries) {
+    position += 1;
+    const name = keyText(mark, key, position);
+    const item = own(value, key);
+    if (item === undefined) {
+      continue;
+    }
+    if (members.length === FIELDS_MAX) {
+      omitted += 1;
+      continue;
+    }
+    if (budget.left === 0) {
+      members.push(`${nameOf(name)}:${TRUNCATED}`);
+      break;
+    }
+    const text = projectNode(property, item, budget);
+    if (text !== null) {
+      members.push(`${nameOf(name)}:${text}`);
+    }
+  }
+  return { members, omitted };
 }

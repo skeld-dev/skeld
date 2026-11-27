@@ -1,4 +1,4 @@
-// Does:  Checks that each package's packed tarball carries every export target and no diagnostic recorder.
+// Does:  Checks each package's packed tarball: every export target in it, no diagnostic recorder, no install step.
 // Holds: The tarball is unpacked in memory under a byte and an entry limit; nothing from it is written or run.
 
 import { spawn } from 'node:child_process';
@@ -37,6 +37,9 @@ const targetList: readonly Target[] = [
   // Why: Data's recorder exports no marker constant; the name of the snapshot file it writes is in no shipped file.
   { name: '@skeld/data', folder: 'packages/data', marker: 'data-snapshot.jsonl' },
 ];
+
+// Why: npm runs these three when the package installs as a dependency (docs.npmjs.com/cli/v11/using-npm/scripts).
+const installScripts: readonly string[] = ['preinstall', 'install', 'postinstall'];
 
 const nodeShipped: ReadonlySet<string> = new Set(['node', 'import', 'module-sync', 'node-addons', 'default']);
 const typesShipped: ReadonlySet<string> = new Set(['types', 'import', 'node', 'default']);
@@ -240,8 +243,11 @@ async function check(tarball: string, label: string, expected: Target | undefine
     rules(entry, files, read.entries, target.marker);
   }
   exportRule(manifest, files, name);
+  installRule(manifest, files, name);
   if (problems === before) {
-    process.stdout.write(`Pack check passed: ${name} ${version} carries every export target and no recorder.\n`);
+    process.stdout.write(
+      `Pack check passed: ${name} ${version} carries every export target, no recorder and no install step.\n`,
+    );
     return 0;
   }
   process.stderr.write(`Pack check failed: ${problems - before} problems in ${label}. Do not publish it.\n`);
@@ -276,6 +282,27 @@ function exportRule(manifest: unknown, files: ReadonlyMap<string, Buffer>, name:
   }
   const shipped = Object.keys(exports).length - sourceOnly;
   report('P7', failures, `${name}: all ${count} export targets of ${shipped} shipped subpaths are in the tarball`);
+}
+
+// Does:  Refuses what npm runs or links when a consumer installs the package: an install script, a bin, a binding.gyp.
+function installRule(manifest: unknown, files: ReadonlyMap<string, Buffer>, name: string): void {
+  const failures: string[] = [];
+  const scripts = isRecord(manifest) && isRecord(manifest.scripts) ? manifest.scripts : {};
+  for (const script of installScripts) {
+    if (Object.hasOwn(scripts, script)) {
+      failures.push(`${name}: package/package.json has scripts.${script}`);
+    }
+  }
+  if (isRecord(manifest) && Object.hasOwn(manifest, 'bin')) {
+    failures.push(`${name}: package/package.json has a bin field`);
+  }
+  if (isRecord(manifest) && isRecord(manifest.directories) && Object.hasOwn(manifest.directories, 'bin')) {
+    failures.push(`${name}: package/package.json has directories.bin`);
+  }
+  if (files.has('package/binding.gyp')) {
+    failures.push(`${name}: binding.gyp is at the package root`);
+  }
+  report('P8', failures, `${name}: no ${installScripts.join(', ')} script, bin or binding.gyp`);
 }
 
 interface Targets {

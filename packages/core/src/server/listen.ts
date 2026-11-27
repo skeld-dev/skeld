@@ -1,8 +1,8 @@
 // Does:  Creates the node:http server with every limit written out, and wraps its listen and close.
-// Holds: No timeout or size limit is left to Node's default, and insecureHTTPParser is always off.
+// Holds: Every timeout, size and count bound of node:http and its sockets is written here; insecureHTTPParser is off.
 
 import { createServer, type RequestListener } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { getSystemErrorMessage } from 'node:util';
 import { end, event, listening, start, track } from '#diag';
 import { BootError } from './boot-error.ts';
@@ -11,6 +11,9 @@ import type { HttpServerHandle, ListeningAddress, ResolvedServerOptions } from '
 const CHECKS_PER_HEADERS_TIMEOUT = 10;
 const MIN_CHECKING_INTERVAL_MS = 1_000;
 const MAX_CHECKING_INTERVAL_MS = 30_000;
+// Why: Node's defaults, written so an upgrade of Node cannot move them unseen.
+const MAX_HEADERS_COUNT = 1000;
+const KEEP_ALIVE_TIMEOUT_BUFFER_MS = 1000;
 
 // Does:  Returns how often Node checks the request timeouts: a tenth of headersTimeout, from one to thirty seconds.
 // Holds: A stalled request is answered within one interval of its timeout.
@@ -44,18 +47,40 @@ function toListeningAddress(address: AddressInfo): ListeningAddress {
   };
 }
 
+// Does:  Answers a socket timeout mid-response: closes the connection only if bytes wait that the peer is not taking.
+// Holds: A socket with nothing left to write stays open, so a handler still working is cut only by its own deadline.
+function closeIfStalled(socket: Socket): void {
+  if (socket.writableLength > 0) {
+    socket.destroy();
+  }
+}
+
 export function createHttpServer(options: ResolvedServerOptions, onRequest: RequestListener): HttpServerHandle {
+  const { sendTimeoutMs } = options;
   const server = createServer(
     {
       requestTimeout: options.requestTimeout,
       headersTimeout: options.headersTimeout,
       connectionsCheckingInterval: connectionsCheckingInterval(options.headersTimeout),
       keepAliveTimeout: options.keepAliveTimeout,
+      keepAliveTimeoutBuffer: KEEP_ALIVE_TIMEOUT_BUFFER_MS,
       maxHeaderSize: options.maxHeaderSize,
       insecureHTTPParser: false,
     },
-    onRequest,
+    (request, response) => {
+      // Why: Node refreshes this timer on every read and on every write that progresses, so only a stall expires it.
+      request.socket.setTimeout(sendTimeoutMs);
+      // Why: A response listener replaces Node's destroy on timeout, which would cut a handler that outlasts the timer.
+      response.on('timeout', closeIfStalled);
+      onRequest(request, response);
+    },
   );
+  // Why: The socket timer is armed per request, so a connection awaiting its headers is left to headersTimeout.
+  server.timeout = 0;
+  server.maxConnections = options.maxConnections;
+  server.maxHeadersCount = MAX_HEADERS_COUNT;
+  // Why: A request count bounds nothing the timeouts do not, and Node answers a request past the cap with its own 503.
+  server.maxRequestsPerSocket = 0;
   return {
     listen(host, port, signal) {
       const { promise, resolve, reject } = Promise.withResolvers<ListeningAddress>();

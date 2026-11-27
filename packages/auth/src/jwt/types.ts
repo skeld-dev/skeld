@@ -18,6 +18,11 @@ export interface JwtOptions {
   readonly keys?: readonly Jwk[];
   /** An `https` URL of the key set, fetched at first use. */
   readonly jwksUrl?: string;
+  /**
+   * The accepted header `typ` values, compared as media types; a token with no or another `typ` is refused.
+   * Absent, `typ` is not checked: set `['at+jwt']` (RFC 9068) when the issuer also signs ID Tokens for this audience.
+   */
+  readonly tokenTypes?: readonly string[];
   /** Maps verified claims to a user, under 5,000 ms. */
   readonly map: JwtMap;
 }

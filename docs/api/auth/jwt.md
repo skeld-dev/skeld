@@ -20,7 +20,7 @@ export interface Jwk {
 | `kid` | The key id.                                        |
 | `alg` | The algorithm, which must agree with the key type. |
 
-Source: `packages/auth/src/jwt/types.ts:26`
+Source: `packages/auth/src/jwt/types.ts:31`
 
 ## Jwt
 
@@ -30,7 +30,7 @@ The JWT part given to `createAuth`.
 export type Jwt = JwtPart;
 ```
 
-Source: `packages/auth/src/jwt/types.ts:58`
+Source: `packages/auth/src/jwt/types.ts:63`
 
 ## JwtMap
 
@@ -47,7 +47,7 @@ export type JwtMap = (
 ) => JwtMapped | Promise<JwtMapped>;
 ```
 
-Source: `packages/auth/src/jwt/types.ts:38`
+Source: `packages/auth/src/jwt/types.ts:43`
 
 ## JwtMapped
 
@@ -67,7 +67,7 @@ export type JwtMapped =
 | `kind`   | Whether the token is accepted or denied.                         |
 | `userId` | The user the token acts for, or `null` when it acts for no user. |
 
-Source: `packages/auth/src/jwt/types.ts:48`
+Source: `packages/auth/src/jwt/types.ts:53`
 
 ## JwtOptions
 
@@ -82,18 +82,20 @@ export interface JwtOptions {
   readonly algorithms: readonly ('RS256' | 'ES256')[];
   readonly keys?: readonly Jwk[];
   readonly jwksUrl?: string;
+  readonly tokenTypes?: readonly string[];
   readonly map: JwtMap;
 }
 ```
 
-| Field        | Summary                                              |
-| ------------ | ---------------------------------------------------- |
-| `issuer`     | The one accepted `iss`.                              |
-| `audience`   | The one accepted `aud`.                              |
-| `algorithms` | The accepted algorithms, at least one.               |
-| `keys`       | The verification keys, each with a `kid`.            |
-| `jwksUrl`    | An `https` URL of the key set, fetched at first use. |
-| `map`        | Maps verified claims to a user, under 5,000 ms.      |
+| Field        | Summary                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| `issuer`     | The one accepted `iss`.                                                                                 |
+| `audience`   | The one accepted `aud`.                                                                                 |
+| `algorithms` | The accepted algorithms, at least one.                                                                  |
+| `keys`       | The verification keys, each with a `kid`.                                                               |
+| `jwksUrl`    | An `https` URL of the key set, fetched at first use.                                                    |
+| `tokenTypes` | The accepted header `typ` values, compared as media types; a token with no or another `typ` is refused. |
+| `map`        | Maps verified claims to a user, under 5,000 ms.                                                         |
 
 Source: `packages/auth/src/jwt/types.ts:10`
 
@@ -117,4 +119,4 @@ jwt({
 });
 ```
 
-Source: `packages/auth/src/jwt/jwt.ts:123`
+Source: `packages/auth/src/jwt/jwt.ts:127`

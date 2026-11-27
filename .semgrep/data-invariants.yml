@@ -109,8 +109,8 @@ rules:
     severity: ERROR
     message: >-
       packages/data/src imports something other than a @skeld/core subpath, #diag, a relative file or one
-      of node:net, node:tls, node:crypto, node:sqlite, node:fs and node:util (the recorder's alone, held by
-      data-process-io-outside-recorder); data has @skeld/core as its only dependency (ADR-107).
+      of node:net, node:tls, node:crypto, node:sqlite, node:fs, node:buffer and node:util (the recorder's alone,
+      held by data-process-io-outside-recorder); data has @skeld/core as its only dependency (ADR-107).
     paths:
       include:
         - "/packages/data/src/"
@@ -133,7 +133,7 @@ rules:
           - pattern: $P.getBuiltinModule('$MOD')
       - metavariable-regex:
           metavariable: $MOD
-          regex: ^(?!\.{1,2}/|#diag$|@skeld/core/|node:(net|tls|crypto|sqlite|fs|util)$)
+          regex: ^(?!\.{1,2}/|#diag$|@skeld/core/|node:(net|tls|crypto|sqlite|fs|buffer|util)$)
     metadata:
       category: security
       references:

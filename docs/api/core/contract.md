@@ -155,7 +155,7 @@ Source: `packages/core/src/contract/types.ts:18`
 
 The schema of the error body every skeld server writes: `{ status, code, message, details? }`.
 
-Its strings and its `details` are `unbounded`, so a client accepts a server's error message of any length.
+Its strings and its `details` are `unbounded`, so a client accepts a server's error message of any length. `code` is `public`; `message` and each detail's `path` and `message` are `personal`, as they can quote what a request sent.
 
 ```ts
 export const errorBodySchema: import("../schema/types.ts").ObjectSchema<{
@@ -172,7 +172,7 @@ export const errorBodySchema: import("../schema/types.ts").ObjectSchema<{
 }, undefined>
 ```
 
-Source: `packages/core/src/contract/contract.ts:26`
+Source: `packages/core/src/contract/contract.ts:27`
 
 ## defineContract
 
@@ -188,4 +188,4 @@ export function defineContract<const C extends ContractRoutes>(routes: C): C;
 defineContract({ health: { method: 'GET', path: '/health', responses: { 204: null } } });
 ```
 
-Source: `packages/core/src/contract/contract.ts:46`
+Source: `packages/core/src/contract/contract.ts:49`

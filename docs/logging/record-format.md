@@ -67,6 +67,8 @@ A part past its bound is cut or left out, never an error. Lengths are in UTF-16 
 | an error (what `Error.isError` accepts)             | an object under the field's name, written by the error reader ([errors.md](errors.md)) |
 | anything else: an object, array, function or symbol | `[unclassified]`; nothing of it is inspected                                           |
 
+When the fields object is itself one of the request's validated parts (`request.body`, `request.params`, `request.query`, `request.headers` or `request.cookies`, the very object, not a copy), it is written under the route's schema as [projected below](#projection-under-a-schema): each key of an object or record part is one field, at most 32, under one budget of 256 nodes; any other part schema gives one field named after the part. A copy, a nested object or an array taken from a part is written as given ([logging.md](logging.md#the-redaction-boundary)).
+
 Escaping covers `"`, `\`, U+0000 to U+001F, U+007F to U+009F, U+2028 and U+2029, so a field cannot end its line or its string.
 
 ### Projection under a schema

@@ -15,6 +15,8 @@ Website deployment is independent of package releases.
 
 Use the existing GitHub CLI login for HTTPS Git access, or an SSH key owned by the maintainer.
 Do not put personal GitHub tokens in workflows. GitHub supplies the workflow's `GITHUB_TOKEN`.
+Keep two-factor authentication on for every GitHub account with write access to the repository. With one
+maintainer and no required reviewer, that account alone can merge to `main`, and a merge to `main` publishes.
 
 After the first push, configure the repository:
 
@@ -123,6 +125,19 @@ yet, bootstrap it from a verified local archive as was done for core. npm also r
 configuration's first successful publish within 2 days, or the configuration expires
 ([trusted publisher configuration expiry](https://docs.npmjs.com/trusted-publishers/)).
 
+## Before each release
+
+Run `pnpm run release-settings` with a GitHub CLI login that has admin access to `skeld-dev/skeld`. It only reads:
+through `gh api` it reads the "Protect main" ruleset, the rules active on `main`, the `npm` environment's branch
+policy, the Actions policy and the default workflow permissions, and from the public npm registry the provenance
+and trusted publisher of each package's latest version. It prints each setting as `ok`, `DIFFERS` or `unread`
+against this page and exits 1 unless every one is `ok`. It changes nothing and prints no token or email.
+
+It cannot read the rest, so it lists these under `check by hand`: each package's trusted publisher configuration,
+that no npm token can publish (including one left from the `0.1.0` bootstrap), that each package requires
+two-factor authentication and disallows tokens, and two-factor authentication on the npm and GitHub accounts.
+Release only when every line is `ok` and every hand check holds.
+
 ## Release procedure
 
 1. Update the version in `packages/core/package.json`, `packages/auth/package.json`,
@@ -136,9 +151,13 @@ configuration's first successful publish within 2 days, or the configuration exp
    `@skeld/openapi` and `@skeld/data` may be absent from the registry; `@skeld/core` may not.
 3. The tests do not run again. The "Protect main" ruleset requires a pull request, a passing `Checks` status
    and a branch up to date with `main`, with no bypass actors, so the merged commit is the tree that passed.
-   Packaging requires no open CodeQL alerts on `main`, from the weekly scan. Documented false positives remain
+   The validate job reads the rules active on `main` with its own token and refuses unless they require a pull
+   request and the `Checks` status. Those rules do not show bypass actors or whether the branch must be up to
+   date; `pnpm run release-settings` checks both before each release. Packaging requires no open CodeQL alerts on `main`, from the weekly scan. Documented false positives remain
    visible in GitHub as dismissed or suppressed alerts.
-4. A clean build job builds the four packages, packs each one that will be published, checks recorder exclusion
+4. A clean build job installs only the root's tooling and the four packages, with every dependency's install
+   scripts off, so the website's and benchmarks' dependencies are not installed there and the `allowBuilds`
+   entries do not run. It builds the four packages, packs each one that will be published, checks recorder exclusion
    and exports on those exact tarballs, and uploads them as one artifact with one SHA-256 checksum file.
 5. A separate publishing job verifies the checksums and publishes core first, then auth, openapi and data, with
    npm provenance and lifecycle scripts disabled. It neither checks out source nor installs project

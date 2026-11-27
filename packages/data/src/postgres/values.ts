@@ -14,6 +14,8 @@ const FLOAT8 = 701;
 const TIMESTAMPTZ = 1184;
 
 const INTEGER = /^-?[0-9]+$/;
+// Why: -9223372036854775808 is the longest int8 text, so a longer one is no int8 and never reaches BigInt.
+const INT8_DIGITS = 20;
 // Why: Only the plain UTC form is rewritten; any other zone or an era suffix stays the server's text.
 const UTC_TIMESTAMP = /^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?)\+00$/;
 const HEX_BYTEA = /^\\x(?:[0-9a-fA-F]{2})*$/;
@@ -28,25 +30,29 @@ function integer(text: string): string {
 
 // Does:  Reads bytea's escape form: a doubled backslash is one, a backslash and three octal digits is that byte.
 function escapedBytes(bytes: Buffer): Uint8Array {
-  const out: number[] = [];
+  // Why: Each output byte takes one input byte or more, and a typed array has no element ceiling a field can reach.
+  const out = new Uint8Array(bytes.length);
+  let length = 0;
   for (let index = 0; index < bytes.length; index += 1) {
     const byte = bytes.readUInt8(index);
     if (byte !== BACKSLASH) {
-      out.push(byte);
+      out[length] = byte;
+      length += 1;
       continue;
     }
     const next = bytes.toString('latin1', index + 1, index + 4);
     if (next.startsWith('\\')) {
-      out.push(BACKSLASH);
+      out[length] = BACKSLASH;
       index += 1;
     } else if (/^[0-3][0-7]{2}$/.test(next)) {
-      out.push(Number.parseInt(next, 8));
+      out[length] = Number.parseInt(next, 8);
       index += 3;
     } else {
       throw new Breach();
     }
+    length += 1;
   }
-  return Uint8Array.from(out);
+  return out.slice(0, length);
 }
 
 function byteaValue(bytes: Buffer): Uint8Array {
@@ -69,6 +75,9 @@ export function decodeValue(type: number, bytes: Buffer): unknown {
     case BOOL:
       return text === 't';
     case INT8:
+      if (text.length > INT8_DIGITS) {
+        throw new Breach();
+      }
       return BigInt(integer(text));
     case INT2:
     case INT4:

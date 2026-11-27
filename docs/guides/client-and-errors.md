@@ -25,6 +25,7 @@ Client failures use `HttpError` from `@skeld/core/http-error` with `status: null
 | Code                     | Meaning                                                                                | Useful next step                                                                   |
 | ------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `NETWORK`                | Sending or receiving failed                                                            | Check connectivity and cancellation; decide whether retrying the operation is safe |
+| `TIMEOUT`                | The call did not finish within its time limit (30 s by default)                        | Check the service; raise `timeoutMs` only for an operation known to be slow        |
 | `INVALID_RESPONSE`       | A declared response failed validation, JSON was invalid, or nesting exceeded the limit | Compare deployed contracts and inspect the server or proxy                         |
 | `RESPONSE_TOO_LARGE`     | The response exceeded the byte limit                                                   | Check whether the schema and operation are appropriately bounded                   |
 | `REDIRECT_NOT_SUPPORTED` | The server answered with a redirect                                                    | Point `baseUrl` at the service itself, or answer without a redirect                |
@@ -32,6 +33,18 @@ Client failures use `HttpError` from `@skeld/core/http-error` with `status: null
 The client never follows a redirect. A 301, 302, 303, 307 or 308 answer rejects with `REDIRECT_NOT_SUPPORTED`, on Node and in a browser, whether or not the route declares that status. A route that declares one of those statuses therefore cannot be received through the typed client. The client cancels the redirect's body unread, and the error message names the method, origin and declared route path but never the `Location` value, which can carry a token. A 304 is unaffected, as is every other 3xx status: each is handled like any other response.
 
 Response limits apply while reading decoded bytes, not only after buffering a whole body. By default, a bounded declared schema supplies its limit; an open or unbounded schema, or an undeclared status, uses 1 MiB. `maxResponseBytes` replaces every response limit for that client. Raising it is a deliberate resource decision, not a fix for a wrong response shape.
+
+## Bound how long a call waits
+
+Every call has a time limit, 30,000 ms by default, counted from sending the request until the response body has been read and checked. Past it, the client aborts the request and the body read, closing the connection, and the call rejects with `TIMEOUT`. Its message is fixed text that holds no URL, header or body. Set `timeoutMs` in the client options to change the limit for every call, or pass it as a call's second argument to change it for that call only. `false` sets no limit; any other value must be an integer from 1 to 2,147,483,647, or `createClient` throws, and the call rejects, with `TypeError`. An operation that runs longer than 30 s needs a higher `timeoutMs` or `false`.
+
+```ts
+const created = await client.create({ body: { title: 'Read the contract' } }, { timeoutMs: 120_000 });
+```
+
+A call also takes a `signal`. When it aborts, the call is cancelled the same way and rejects with the signal's own reason (an `AbortError` `DOMException` when none was given), never with an `HttpError`, so a caller's own cancellation stays distinguishable from a timeout and from a network failure. With both a signal and a limit, whichever comes first ends the call. Combining the two uses `AbortSignal.any`, which needs Node 20.3, Chrome 116, Firefox 124 or Safari 17.4.
+
+The limit reaches the request through `init.signal`. A `fetch` passed in the client options must forward that signal for the limit to cancel anything: a wrapper that drops it leaves the call waiting for as long as its own transport does. Without the limit, Node's own `fetch` gives up only after 300 s without response headers, or 300 s between two pieces of the body, so a peer that keeps sending a few bytes now and then holds the call indefinitely.
 
 The client does not automatically retry calls. A lost response does not prove a write failed: the server may have committed it before the connection broke. Establish idempotency in the application before retrying mutations.
 

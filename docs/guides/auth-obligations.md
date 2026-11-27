@@ -150,7 +150,7 @@ Auth binds the session cookie and every provider's redirect URI to `origin`, whi
 
 ## Operate the store
 
-- **PostgreSQL.** Run one primary with durable commits. Without them, a revocation that auth saw committed can be lost, or a lifetime lengthened.
+- **PostgreSQL.** Run one primary with durable commits. Without them, a revocation that auth saw committed can be lost, or a lifetime lengthened. Auth's own transactions never commit with `synchronous_commit` off: where `off` is in effect, auth raises it to `local` for that transaction, so the commit waits for the primary's flush to disk. `local`, `remote_write`, `on` and `remote_apply` are kept as you set them. Auth does not make a commit wait for a standby: after a failover to a standby that had not received it, a revocation can still be lost.
 - **The Pool.** Set `connectionTimeoutMillis` on your `pg` Pool to 5,000 ms or less. pg waits for a connection without limit by default, and auth keeps a store slot for every connect that has not settled: once `maxClients` connects hang, every operation answers `Unavailable` until the driver settles them.
 - **The clock.** The store's clock is the one source of time for every expiry: `clock_timestamp()` on PostgreSQL, the host clock on SQLite. A database clock stepped backwards lengthens lifetimes.
 - **SQLite files.** `install` creates a new file at mode 0600. The permissions of a file that already exists are yours to set.

@@ -48,3 +48,5 @@ export function propertyCount(side: BoundSide, bound: number): string {
 export const noAllowedForm = 'must match one of the allowed forms';
 
 export const isNotValid = 'is not valid';
+
+export const notWellFormed = 'must be well-formed Unicode text';

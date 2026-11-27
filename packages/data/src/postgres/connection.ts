@@ -378,9 +378,18 @@ function createConnection(target: PostgresTarget, transport: Transport): Opened 
       fail(failed('RESULT_TOO_LARGE', 'result-bound'));
       return;
     }
-    current.rows.push(
-      values.map((value, index) => (value === null ? null : decodeValue(current.types[index] ?? 0, value))),
-    );
+    let row: unknown[];
+    try {
+      row = values.map((value, index) => (value === null ? null : decodeValue(current.types[index] ?? 0, value)));
+    } catch (error) {
+      // Why: The bound's ceiling keeps a value under Node's longest string; this holds if that ceiling ever moves.
+      if (!(error instanceof Error && 'code' in error && error.code === 'ERR_STRING_TOO_LONG')) {
+        throw error;
+      }
+      fail(failed('RESULT_TOO_LARGE', 'result-bound'));
+      return;
+    }
+    current.rows.push(row);
   };
 
   const commandComplete = (current: Cycle, fields: Fields): void => {

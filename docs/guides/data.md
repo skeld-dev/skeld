@@ -238,7 +238,7 @@ export async function recentOrders(db: Database, owner: Owner, customer: number,
 - An interpolated `sql` fragment is placed into the text with its own parameters.
 - `identifier(...parts)` quotes a table or column name, joining its parts with `.`, so `identifier('shop', 'orders')` gives `"shop"."orders"`. It throws `DataError` `INVALID_QUERY` for an empty part or a NUL. Never build a name from text a client sent without checking it against a list you own.
 - No query call accepts a string as query text; a string passed to `query` does not compile.
-- `undefined`, `NaN`, an invalid `Date`, or any other object as a value fails the query with `INVALID_QUERY`, with nothing sent.
+- `undefined`, `NaN`, a string with an unpaired surrogate, an invalid `Date`, or any other object as a value fails the query with `INVALID_QUERY`, with nothing sent.
 - Text with a second statement is refused, and neither statement runs: on SQLite with `INVALID_QUERY`, on PostgreSQL with `QUERY_FAILED`, since PostgreSQL refuses it itself.
 - Never send `begin`, `commit` or `rollback` as query text; use [`transaction`](#run-a-transaction). Data checks the connection's transaction state after each statement. Text that opens a transaction data did not open, or ends one that data opened, is refused with `INVALID_QUERY`, and an enclosing `transaction` then rejects `COMMIT_UNKNOWN`, since the text may have committed. Text that leaves the state as it was is not caught: on PostgreSQL a `commit` or `rollback` with no transaction open, or a `begin` inside one, gets only a warning from the server and the call resolves; SQLite refuses the same text with `QUERY_FAILED`.
 

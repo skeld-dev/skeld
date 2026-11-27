@@ -26,4 +26,4 @@ export interface JsonSchema {
 }
 ```
 
-Source: `packages/core/src/schema/types.ts:366`
+Source: `packages/core/src/schema/types.ts:369`

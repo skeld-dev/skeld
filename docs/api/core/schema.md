@@ -16,7 +16,7 @@ export function string<S extends Sensitivity | undefined = undefined>(
 t.string({ maxLength: 36 });
 ```
 
-Source: `packages/core/src/schema/schema.ts:45`
+Source: `packages/core/src/schema/schema.ts:63`
 
 ## t.integer
 
@@ -34,7 +34,7 @@ export function integer<S extends Sensitivity | undefined = undefined>(
 t.integer({ minimum: 1, maximum: 100 });
 ```
 
-Source: `packages/core/src/schema/schema.ts:66`
+Source: `packages/core/src/schema/schema.ts:84`
 
 ## t.number
 
@@ -52,7 +52,7 @@ export function number<S extends Sensitivity | undefined = undefined>(
 t.number({ minimum: 0 });
 ```
 
-Source: `packages/core/src/schema/schema.ts:83`
+Source: `packages/core/src/schema/schema.ts:101`
 
 ## t.boolean
 
@@ -68,7 +68,7 @@ export function boolean<S extends Sensitivity | undefined = undefined>(
 t.boolean();
 ```
 
-Source: `packages/core/src/schema/schema.ts:99`
+Source: `packages/core/src/schema/schema.ts:117`
 
 ## t.null
 
@@ -84,7 +84,7 @@ function nullSchema<S extends Sensitivity | undefined = undefined>(
 t.null();
 ```
 
-Source: `packages/core/src/schema/schema.ts:110`
+Source: `packages/core/src/schema/schema.ts:128`
 
 ## t.literal
 
@@ -100,7 +100,7 @@ export function literal<const V extends LiteralValue>(value: V): LiteralSchema<V
 t.literal('admin');
 ```
 
-Source: `packages/core/src/schema/schema.ts:122`
+Source: `packages/core/src/schema/schema.ts:140`
 
 ## t.object
 
@@ -109,7 +109,7 @@ Creates a closed object schema: a key it does not declare is refused.
 With `open`, undeclared keys are accepted and dropped before the handler, and a body loses its derived cap; a property that is not a schema throws `TypeError`.
 
 ```ts
-export function object<P extends Properties, S extends Sensitivity | undefined = undefined>(
+export function object<P extends Properties, S extends ContainerSensitivity | undefined = undefined>(
   properties: P,
   options?: ObjectOptions & { readonly sensitivity?: S },
 ): ObjectSchema<P, S>;
@@ -119,7 +119,7 @@ export function object<P extends Properties, S extends Sensitivity | undefined =
 t.object({ id: t.string({ maxLength: 36 }), age: t.optional(t.integer()) });
 ```
 
-Source: `packages/core/src/schema/schema.ts:140`
+Source: `packages/core/src/schema/schema.ts:158`
 
 ## t.array
 
@@ -128,7 +128,7 @@ Creates an array schema.
 Without `maxItems` or a reason in `unbounded`, `listen` refuses the route (`UNBOUNDED_FIELD`); an `optional` item schema throws `TypeError`.
 
 ```ts
-export function array<I extends Schema, S extends Sensitivity | undefined = undefined>(
+export function array<I extends Schema, S extends ContainerSensitivity | undefined = undefined>(
   items: I,
   options: ArrayOptions & { readonly sensitivity?: S },
 ): ArraySchema<I, Sealed<I['~static'][], S>>;
@@ -138,16 +138,16 @@ export function array<I extends Schema, S extends Sensitivity | undefined = unde
 t.array(t.string({ maxLength: 32 }), { maxItems: 10 });
 ```
 
-Source: `packages/core/src/schema/schema.ts:164`
+Source: `packages/core/src/schema/schema.ts:187`
 
 ## t.record
 
 Creates a schema for an object with arbitrary string keys.
 
-The key schema carries no data class (a marked one throws `TypeError`; mark the record); without `maxProperties` or `unbounded`, `listen` refuses the route (`UNBOUNDED_FIELD`).
+A `personal` key schema writes each key as `[personal]#n` in logs (`secret` throws `TypeError`); without `maxProperties` or `unbounded`, `listen` refuses the route (`UNBOUNDED_FIELD`).
 
 ```ts
-export function record<V extends Schema, S extends Sensitivity | undefined = undefined>(
+export function record<V extends Schema, S extends ContainerSensitivity | undefined = undefined>(
   key: StringSchema,
   value: V,
   options: RecordOptions & { readonly sensitivity?: S },
@@ -158,7 +158,7 @@ export function record<V extends Schema, S extends Sensitivity | undefined = und
 t.record(t.string({ maxLength: 16 }), t.integer(), { maxProperties: 50 });
 ```
 
-Source: `packages/core/src/schema/schema.ts:193`
+Source: `packages/core/src/schema/schema.ts:216`
 
 ## t.union
 
@@ -167,7 +167,7 @@ Creates a schema that accepts what any member accepts, trying members in order.
 An empty list or an `optional` member throws `TypeError`.
 
 ```ts
-export function union<const M extends readonly Schema[], S extends Sensitivity | undefined = undefined>(
+export function union<const M extends readonly Schema[], S extends ContainerSensitivity | undefined = undefined>(
   members: M,
   options?: NodeOptions & { readonly sensitivity?: S },
 ): UnionSchema<M, Sealed<M[number]['~static'], S>>;
@@ -177,7 +177,7 @@ export function union<const M extends readonly Schema[], S extends Sensitivity |
 t.union([t.literal('card'), t.literal('cash')]);
 ```
 
-Source: `packages/core/src/schema/schema.ts:229`
+Source: `packages/core/src/schema/schema.ts:253`
 
 ## t.optional
 
@@ -193,7 +193,7 @@ export function optional<S extends Schema>(inner: S): OptionalSchema<S>;
 t.object({ note: t.optional(t.string({ maxLength: 200 })) });
 ```
 
-Source: `packages/core/src/schema/schema.ts:256`
+Source: `packages/core/src/schema/schema.ts:280`
 
 ## t.exposed
 
@@ -209,7 +209,7 @@ export function exposed<T, W>(inner: Schema<Secret<T>, W>, reason: string): Expo
 t.exposed(t.string({ maxLength: 64, sensitivity: 'secret' }), 'returned once at creation');
 ```
 
-Source: `packages/core/src/schema/schema.ts:272`
+Source: `packages/core/src/schema/schema.ts:296`
 
 ## t.pick
 
@@ -228,7 +228,7 @@ export function pick<P extends Properties, S extends Sensitivity | undefined, co
 t.pick(t.object({ id: t.integer(), name: t.string({ maxLength: 64 }) }), ['name']);
 ```
 
-Source: `packages/core/src/schema/schema.ts:313`
+Source: `packages/core/src/schema/schema.ts:337`
 
 ## t.omit
 
@@ -247,7 +247,7 @@ export function omit<P extends Properties, S extends Sensitivity | undefined, co
 t.omit(t.object({ id: t.integer(), name: t.string({ maxLength: 64 }) }), ['id']);
 ```
 
-Source: `packages/core/src/schema/schema.ts:328`
+Source: `packages/core/src/schema/schema.ts:352`
 
 ## t.partial
 
@@ -266,7 +266,7 @@ export function partial<P extends Properties, S extends Sensitivity | undefined>
 t.partial(t.object({ name: t.string({ maxLength: 64 }) }), { minProperties: 1 });
 ```
 
-Source: `packages/core/src/schema/schema.ts:343`
+Source: `packages/core/src/schema/schema.ts:367`
 
 ## t.extend
 
@@ -285,7 +285,7 @@ export function extend<P extends Properties, S extends Sensitivity | undefined, 
 t.extend(t.object({ id: t.integer() }), { active: t.boolean() });
 ```
 
-Source: `packages/core/src/schema/schema.ts:363`
+Source: `packages/core/src/schema/schema.ts:387`
 
 ## Secret
 
@@ -324,7 +324,7 @@ export type ArrayOptions = (
     }
 ) & {
   readonly minItems?: number;
-  readonly sensitivity?: Sensitivity;
+  readonly sensitivity?: ContainerSensitivity;
 };
 ```
 
@@ -333,9 +333,9 @@ export type ArrayOptions = (
 | `maxItems`    | Most items the array may hold; in a body it sizes the route's derived body cap.      |
 | `unbounded`   | Why the array has no item bound, exported as `x-unbounded`.                          |
 | `minItems`    | Fewest items; above `maxItems` it makes `listen` refuse the route (`INVALID_BOUND`). |
-| `sensitivity` | The array's data class, which covers every item.                                     |
+| `sensitivity` | The array's data class, `secret` or `personal`, which covers every item.             |
 
-Source: `packages/core/src/schema/types.ts:115`
+Source: `packages/core/src/schema/types.ts:118`
 
 ## ArraySchema
 
@@ -361,7 +361,7 @@ export interface ArraySchema<I extends Schema = Schema, T = I['~static'][]> exte
 | `unbounded`   | Why the array has no item bound.                     |
 | `sensitivity` | The data class the schema was declared with, if any. |
 
-Source: `packages/core/src/schema/types.ts:284`
+Source: `packages/core/src/schema/types.ts:287`
 
 ## BooleanSchema
 
@@ -379,7 +379,17 @@ export interface BooleanSchema<T = boolean> extends Schema<T, boolean> {
 | `kind`        | The schema's kind.                                   |
 | `sensitivity` | The data class the schema was declared with, if any. |
 
-Source: `packages/core/src/schema/types.ts:260`
+Source: `packages/core/src/schema/types.ts:263`
+
+## ContainerSensitivity
+
+The data classes an object, array, record or union takes; it covers every child, so `public` is never one.
+
+```ts
+export type ContainerSensitivity = 'secret' | 'personal';
+```
+
+Source: `packages/core/src/schema/types.ts:28`
 
 ## ExposedSchema
 
@@ -399,7 +409,7 @@ export interface ExposedSchema<W> extends Schema<W, W> {
 | `inner`  | The `secret` schema it wraps.                                    |
 | `reason` | Why the value may leave in a response, exported as `x-exposure`. |
 
-Source: `packages/core/src/schema/types.ts:356`
+Source: `packages/core/src/schema/types.ts:359`
 
 ## Infer
 
@@ -409,7 +419,7 @@ The type validation hands a handler for a schema, with `secret` values as `Secre
 export type Infer<S extends Schema> = S['~static'];
 ```
 
-Source: `packages/core/src/schema/types.ts:69`
+Source: `packages/core/src/schema/types.ts:72`
 
 ## IntegerSchema
 
@@ -431,7 +441,7 @@ export interface IntegerSchema<T = number> extends Schema<T, number> {
 | `maximum`     | Largest value accepted, inclusive.                   |
 | `sensitivity` | The data class the schema was declared with, if any. |
 
-Source: `packages/core/src/schema/types.ts:236`
+Source: `packages/core/src/schema/types.ts:239`
 
 ## Issue
 
@@ -449,7 +459,7 @@ export interface Issue {
 | `message` | What is wrong; it never holds the received value.                    |
 | `path`    | Property names and array indexes from the root to the failing value. |
 
-Source: `packages/core/src/schema/types.ts:28`
+Source: `packages/core/src/schema/types.ts:31`
 
 ## JsonSchema
 
@@ -461,7 +471,7 @@ export interface JsonSchema {
 }
 ```
 
-Source: `packages/core/src/schema/types.ts:366`
+Source: `packages/core/src/schema/types.ts:369`
 
 ## Kind
 
@@ -501,7 +511,7 @@ export interface LiteralSchema<V extends LiteralValue = LiteralValue> extends Sc
 | `kind`  | The schema's kind.      |
 | `value` | The one value accepted. |
 
-Source: `packages/core/src/schema/types.ts:276`
+Source: `packages/core/src/schema/types.ts:279`
 
 ## LiteralValue
 
@@ -511,7 +521,7 @@ The values `t.literal` accepts; a number must be finite.
 export type LiteralValue = string | number | boolean;
 ```
 
-Source: `packages/core/src/schema/types.ts:202`
+Source: `packages/core/src/schema/types.ts:205`
 
 ## NodeOptions
 
@@ -523,11 +533,11 @@ export interface NodeOptions {
 }
 ```
 
-| Field         | Summary                 |
-| ------------- | ----------------------- |
-| `sensitivity` | The value's data class. |
+| Field         | Summary                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| `sensitivity` | The value's data class; on `t.union` only `secret` or `personal`, which covers every member. |
 
-Source: `packages/core/src/schema/types.ts:78`
+Source: `packages/core/src/schema/types.ts:81`
 
 ## NullSchema
 
@@ -545,7 +555,7 @@ export interface NullSchema<T = null> extends Schema<T, null> {
 | `kind`        | The schema's kind.                                   |
 | `sensitivity` | The data class the schema was declared with, if any. |
 
-Source: `packages/core/src/schema/types.ts:268`
+Source: `packages/core/src/schema/types.ts:271`
 
 ## NumberOptions
 
@@ -565,7 +575,7 @@ export interface NumberOptions {
 | `maximum`     | Largest value accepted, inclusive; below `minimum` it makes `listen` refuse the route (`INVALID_BOUND`).          |
 | `sensitivity` | The value's data class.                                                                                           |
 
-Source: `packages/core/src/schema/types.ts:169`
+Source: `packages/core/src/schema/types.ts:172`
 
 ## NumberSchema
 
@@ -587,7 +597,7 @@ export interface NumberSchema<T = number> extends Schema<T, number> {
 | `maximum`     | Largest value accepted, inclusive.                   |
 | `sensitivity` | The data class the schema was declared with, if any. |
 
-Source: `packages/core/src/schema/types.ts:248`
+Source: `packages/core/src/schema/types.ts:251`
 
 ## ObjectOptions
 
@@ -596,16 +606,16 @@ The options of `t.object`.
 ```ts
 export interface ObjectOptions {
   readonly open?: string;
-  readonly sensitivity?: Sensitivity;
+  readonly sensitivity?: ContainerSensitivity;
 }
 ```
 
 | Field         | Summary                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------- |
 | `open`        | Why the object accepts undeclared keys, which are dropped before the handler sees the value. |
-| `sensitivity` | The object's data class, which protects every property inside it.                            |
+| `sensitivity` | The object's data class, `secret` or `personal`, which protects every property inside it.    |
 
-Source: `packages/core/src/schema/types.ts:182`
+Source: `packages/core/src/schema/types.ts:185`
 
 ## ObjectSchema
 
@@ -630,7 +640,7 @@ export interface ObjectSchema<P extends Properties = Properties, S extends Sensi
 | `minProperties` | Fewest declared properties that must be present.              |
 | `sensitivity`   | The data class the schema was declared with, if any.          |
 
-Source: `packages/core/src/schema/types.ts:333`
+Source: `packages/core/src/schema/types.ts:336`
 
 ## ObjectStatic
 
@@ -642,7 +652,7 @@ export type ObjectStatic<P extends Properties> = { [K in Exclude<keyof P, Option
 };
 ```
 
-Source: `packages/core/src/schema/types.ts:212`
+Source: `packages/core/src/schema/types.ts:215`
 
 ## ObjectWire
 
@@ -654,7 +664,7 @@ export type ObjectWire<P extends Properties> = { [K in Exclude<keyof P, Optional
 };
 ```
 
-Source: `packages/core/src/schema/types.ts:217`
+Source: `packages/core/src/schema/types.ts:220`
 
 ## OptionalSchema
 
@@ -672,7 +682,7 @@ export interface OptionalSchema<S extends Schema = Schema> extends Schema<S['~st
 | `kind`  | The schema's kind.                    |
 | `inner` | The schema of the value when present. |
 
-Source: `packages/core/src/schema/types.ts:348`
+Source: `packages/core/src/schema/types.ts:351`
 
 ## PartialOptions
 
@@ -688,7 +698,7 @@ export interface PartialOptions {
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
 | `minProperties` | Fewest declared properties that must be present, to refuse an empty PATCH body; undeclared keys never count. |
 
-Source: `packages/core/src/schema/types.ts:196`
+Source: `packages/core/src/schema/types.ts:199`
 
 ## PartialProperties
 
@@ -700,7 +710,7 @@ export type PartialProperties<P extends Properties> = {
 };
 ```
 
-Source: `packages/core/src/schema/types.ts:328`
+Source: `packages/core/src/schema/types.ts:331`
 
 ## Properties
 
@@ -712,7 +722,7 @@ export interface Properties {
 }
 ```
 
-Source: `packages/core/src/schema/types.ts:205`
+Source: `packages/core/src/schema/types.ts:208`
 
 ## RecordOptions
 
@@ -729,17 +739,17 @@ export type RecordOptions = (
       readonly maxProperties?: never;
     }
 ) & {
-  readonly sensitivity?: Sensitivity;
+  readonly sensitivity?: ContainerSensitivity;
 };
 ```
 
-| Field           | Summary                                                                         |
-| --------------- | ------------------------------------------------------------------------------- |
-| `maxProperties` | Most keys the record may hold; in a body it sizes the route's derived body cap. |
-| `unbounded`     | Why the record has no key bound, exported as `x-unbounded`.                     |
-| `sensitivity`   | The record's data class, which covers its keys and values.                      |
+| Field           | Summary                                                                            |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `maxProperties` | Most keys the record may hold; in a body it sizes the route's derived body cap.    |
+| `unbounded`     | Why the record has no key bound, exported as `x-unbounded`.                        |
+| `sensitivity`   | The record's data class, `secret` or `personal`, which covers its keys and values. |
 
-Source: `packages/core/src/schema/types.ts:143`
+Source: `packages/core/src/schema/types.ts:146`
 
 ## RecordSchema
 
@@ -757,16 +767,16 @@ export interface RecordSchema<V extends Schema = Schema, T = Record<string, V['~
 }
 ```
 
-| Field           | Summary                                                   |
-| --------------- | --------------------------------------------------------- |
-| `kind`          | The schema's kind.                                        |
-| `key`           | The schema every key must pass; it carries no data class. |
-| `value`         | The schema every value must pass.                         |
-| `maxProperties` | Most keys accepted.                                       |
-| `unbounded`     | Why the record has no key bound.                          |
-| `sensitivity`   | The data class the schema was declared with, if any.      |
+| Field           | Summary                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `kind`          | The schema's kind.                                                                                         |
+| `key`           | The schema every key must pass; a `personal` one keeps each key's text out of logs and validation details. |
+| `value`         | The schema every value must pass.                                                                          |
+| `maxProperties` | Most keys accepted.                                                                                        |
+| `unbounded`     | Why the record has no key bound.                                                                           |
+| `sensitivity`   | The data class the schema was declared with, if any.                                                       |
 
-Source: `packages/core/src/schema/types.ts:300`
+Source: `packages/core/src/schema/types.ts:303`
 
 ## Schema
 
@@ -790,7 +800,7 @@ export interface Schema<T = unknown, W = unknown> {
 | `~wire`     | The type of the JSON value on the wire; type-only, absent at run time.                  |
 | `~standard` | The Standard Schema v1 interface, so tools that read Standard Schema accept the schema. |
 
-Source: `packages/core/src/schema/types.ts:57`
+Source: `packages/core/src/schema/types.ts:60`
 
 ## Sealed
 
@@ -800,16 +810,16 @@ The value type a data class gives: wrapped in `Secret` for `secret`, plain other
 export type Sealed<T, S> = S extends 'secret' ? Secret<T> : T;
 ```
 
-Source: `packages/core/src/schema/types.ts:75`
+Source: `packages/core/src/schema/types.ts:78`
 
 ## Sensitivity
 
-A data class: `secret` for passwords, tokens and keys; `personal` for data about a person.
+A data class: `secret` for passwords, tokens and keys; `personal` for data about a person; `public` for neither.
 
-An error under a marked value reports one issue at its path and names no key or item inside it.
+An error under a `secret` or `personal` value reports one issue at its path; `public` is written in full like no class.
 
 ```ts
-export type Sensitivity = 'secret' | 'personal';
+export type Sensitivity = 'secret' | 'personal' | 'public';
 ```
 
 Source: `packages/core/src/schema/types.ts:25`
@@ -834,7 +844,7 @@ export interface StandardProps<I, O> {
 | `validate` | Checks a value synchronously: `{ value }` with `secret` values wrapped, or `{ issues }`. |
 | `types`    | The input and output types, for type inference only; absent at run time.                 |
 
-Source: `packages/core/src/schema/types.ts:39`
+Source: `packages/core/src/schema/types.ts:42`
 
 ## StringOptions
 
@@ -863,7 +873,7 @@ export type StringOptions = (
 | `minLength`   | Fewest UTF-16 code units; above `maxLength` it makes `listen` refuse the route (`INVALID_BOUND`). |
 | `sensitivity` | The value's data class.                                                                           |
 
-Source: `packages/core/src/schema/types.ts:87`
+Source: `packages/core/src/schema/types.ts:90`
 
 ## StringSchema
 
@@ -887,7 +897,7 @@ export interface StringSchema<T = string> extends Schema<T, string> {
 | `unbounded`   | Why the string has no length bound.                  |
 | `sensitivity` | The data class the schema was declared with, if any. |
 
-Source: `packages/core/src/schema/types.ts:222`
+Source: `packages/core/src/schema/types.ts:225`
 
 ## UnionSchema
 
@@ -908,7 +918,7 @@ export interface UnionSchema<M extends readonly Schema[] = readonly Schema[], T 
 | `members`     | The member schemas, tried in declaration order.      |
 | `sensitivity` | The data class the schema was declared with, if any. |
 
-Source: `packages/core/src/schema/types.ts:317`
+Source: `packages/core/src/schema/types.ts:320`
 
 ## Wire
 
@@ -918,4 +928,4 @@ The JSON type of a schema on the wire, with `secret` values raw.
 export type Wire<S extends Schema> = S['~wire'];
 ```
 
-Source: `packages/core/src/schema/types.ts:72`
+Source: `packages/core/src/schema/types.ts:75`

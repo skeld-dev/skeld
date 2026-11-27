@@ -1,5 +1,5 @@
 // Does:  Flattens a registered query into one text and one parameter list in an engine's placeholder style.
-// Holds: Placeholders and parameters stay in text order, and every parameter passed the parameter rule.
+// Holds: Placeholders and parameters stay in text order; every parameter passed the rule, each string well formed.
 
 import { DataError } from '../data-error/data-error.ts';
 import type { Parameter, Query } from './types.ts';
@@ -33,6 +33,11 @@ export function registerQuery(texts: readonly string[], values: readonly unknown
 function checkParameter(value: unknown): Parameter {
   switch (typeof value) {
     case 'string':
+      // Why: Both engines encode an unpaired surrogate as U+FFFD, so the stored text would not be the value given.
+      if (value.isWellFormed()) {
+        return value;
+      }
+      break;
     case 'bigint':
     case 'boolean':
       return value;

@@ -94,9 +94,13 @@ export interface Correlation {
   readonly traceFlags: string | null;
 }
 
-export type PartSchemas = {
-  readonly [P in RequestPart]: { readonly whole: Schema; readonly keys: ReadonlyMap<string, Schema> | null } | null;
-};
+export interface PartSchema {
+  readonly name: RequestPart;
+  readonly whole: Schema;
+  readonly keys: ReadonlyMap<string, Schema> | null;
+}
+
+export type PartSchemas = { readonly [P in RequestPart]: PartSchema | null };
 
 export interface ServerLog {
   readonly access: boolean;

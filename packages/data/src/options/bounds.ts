@@ -1,6 +1,7 @@
 // Does:  Fills a database's bounds with their defaults, refusing a bound out of range or a key outside the options.
 // Holds: Every resolved bound is a positive safe integer, a timer or byte bound within its ceiling, all frozen.
 
+import { constants } from 'node:buffer';
 import { BootError } from '@skeld/core/boot-error';
 import type { PostgresOptions } from '../postgres/types.ts';
 import type { SqliteOptions } from '../sqlite/types.ts';
@@ -38,7 +39,8 @@ const CEILINGS: { readonly [B in Bound]?: number } = {
   acquireTimeoutMs: MAX_TIMER_MS,
   connectTimeoutMs: MAX_TIMER_MS,
   maxLifetimeMs: MAX_TIMER_MS,
-  maxResultBytes: MAX_MESSAGE_BYTES,
+  // Why: A single value up to the result bound must convert to a string, and Node's longest string is this many units.
+  maxResultBytes: constants.MAX_STRING_LENGTH,
   maxParameterBytes: MAX_MESSAGE_BYTES,
 };
 

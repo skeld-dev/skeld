@@ -455,6 +455,8 @@ export const bearer = jwt({
 
 Give it as `createAuth({ jwt: bearer, ... })`. A bearer token that does not start with `skeld1.` goes to the JWT verifier and is never tried as an API key, nor an API key as a JWT. It checks the header, the signature with a key from `keys` or `jwksUrl`, `iss`, `aud`, `exp` and `nbf` (60 s of leeway each) and `sub`, then calls `map` under 5,000 ms. `map` accepts with a `userId`, or `null` for a token that is no user of yours, or denies. The [reference](../reference/auth.md#jwt-verification) lists every check.
 
+If your issuer signs other tokens for the same audience, such as OpenID Connect ID Tokens or logout tokens, a holder of one could present it as a bearer token. Set `tokenTypes: ['at+jwt']` so only tokens whose header says `typ: at+jwt` (RFC 9068 access tokens) are accepted. It is off by default because many issuers send `typ: JWT` or none at all; check what yours sends before turning it on.
+
 A JWT stays valid until it expires: signing out, disabling the subject or revoking sessions does not affect it.
 
 ## Sign in with OpenID Connect
@@ -506,6 +508,6 @@ Auth writes ten security events through the server's logger, such as `auth.signi
 {"severity_text":"warn","event_name":"auth.signin.failed","skeld.category":"security","fields":{"auth.user":"ada","auth.via":"handoff","auth.reason":"rejected"}}
 ```
 
-Three of them are `info` (`auth.signin.succeeded`, `auth.session.revoked`, `auth.credential.changed`), so the default `security` threshold of `warn` does not write them; set `log: { thresholds: { security: 'info' } }` to keep them. Gate refusals are core's `skeld.refuse.*` records. A sign-in your application refuses before calling `establish`, such as an unknown user, writes no auth record: log it yourself. The [reference](../reference/auth.md#security-events) lists every event and field.
+Every one of them is `warn` or `error`, so the default `security` threshold of `warn` writes them all, including a successful sign-in (`auth.signin.succeeded`), a sign-out or revoked sessions (`auth.session.revoked`) and an API key issued or removed (`auth.credential.changed`). That is one record per sign-in; to drop the security records below `error`, set `log: { thresholds: { security: 'error' } }`, which also drops failed sign-ins. Gate refusals are core's `skeld.refuse.*` records. A sign-in your application refuses before calling `establish`, such as an unknown user, writes no auth record: log it yourself. The [reference](../reference/auth.md#security-events) lists every event and field.
 
 **Next:** [meet the application's obligations](auth-obligations.md). Reference: [auth behavior](../reference/auth.md) and the [auth API](../api/auth/server.md).

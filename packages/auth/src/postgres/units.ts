@@ -26,10 +26,10 @@ type Input<K extends keyof StoreOperations> = Parameters<StoreOperations[K]>[0];
 type Output<K extends keyof StoreOperations> = Awaited<ReturnType<StoreOperations[K]>>;
 
 // Why: clock_timestamp() is read when the statement runs; now() is the transaction's start and misses a lock wait.
-const CLOCK = 'floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint';
+const CLOCK = "pg_catalog.floor(pg_catalog.extract('epoch', pg_catalog.clock_timestamp()) * 1000)::bigint";
 const READ_CLOCK = `SELECT ${CLOCK} AS now`;
 
-const VERSION_TABLE = "SELECT to_regclass('skeld_auth.schema_version') IS NOT NULL AS present";
+const VERSION_TABLE = "SELECT pg_catalog.to_regclass('skeld_auth.schema_version') IS NOT NULL AS present";
 const VERSION = 'SELECT version FROM skeld_auth.schema_version';
 
 const SUBJECT_ENSURE =
@@ -60,7 +60,8 @@ const SESSIONS_OF_SUBJECT_DELETE = 'DELETE FROM skeld_auth.sessions WHERE user_i
 
 const KEY_LOCK = 'SELECT user_id FROM skeld_auth.api_keys WHERE key_id = $1 FOR UPDATE';
 const KEY_COUNT =
-  'SELECT count(*) AS n FROM skeld_auth.api_keys WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > $2)';
+  'SELECT pg_catalog.count(*) AS n FROM skeld_auth.api_keys ' +
+  'WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > $2)';
 const KEY_INSERT =
   'INSERT INTO skeld_auth.api_keys (key_id, user_id, digest, name, scopes, created_at, expires_at) ' +
   'VALUES ($1, $2, $3, $4, $5, $6, $7)';

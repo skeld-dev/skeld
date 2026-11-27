@@ -64,7 +64,7 @@ A field value is a string, number, boolean, `bigint`, `null`, `undefined`, a `Se
 
 ## The redaction boundary
 
-The logger writes what you pass it. A field value is written as given unless it is a `Secret` or a `Classified`; the schema's `secret` and `personal` marks apply only to a value the logger can see a schema for.
+The logger writes what you pass it. A field value is written as given unless it is a `Secret` or a `Classified`, and the fields object is written as given unless it is one of the request's validated parts. The schema's `secret` and `personal` marks apply only to a value the logger can see a schema for; `public`, like no class, writes the value in full.
 
 ```ts
 import { defineContract } from '@skeld/core/contract';
@@ -88,6 +88,8 @@ server.routes(contract, {
   signup: (request) => {
     request.log.info('signup', { email: request.classified('body', 'email'), plan: request.body.plan });
     request.log.info('signup', { email: request.body.email });
+    request.log.info('signup', request.body);
+    request.log.info('signup', { ...request.body });
     return { status: 200, body: { ok: true } };
   },
 });
@@ -95,12 +97,29 @@ server.routes(contract, {
 
 For a body of `{"email":"ada@example.com","plan":"pro"}`:
 
-| Call                                         | `fields` written                                   |
-| -------------------------------------------- | -------------------------------------------------- |
-| `email: request.classified('body', 'email')` | `{"email":"[personal]","plan":"pro"}`              |
-| `email: request.body.email`                  | `{"email":"ada@example.com"}`: the address in full |
+| Call                                         | `fields` written                                                |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| `email: request.classified('body', 'email')` | `{"email":"[personal]","plan":"pro"}`                           |
+| `email: request.body.email`                  | `{"email":"ada@example.com"}`: the address in full              |
+| `request.body`                               | `{"email":"[personal]","plan":"pro"}`                           |
+| `{ ...request.body }`                        | `{"email":"ada@example.com","plan":"pro"}`: the address in full |
 
-The second call is a disclosure path. Passing a request value directly as a field writes it as it is; the route's schema is not consulted.
+The second and fourth calls are disclosure paths. Passing a request value directly as a field writes it as it is; the route's schema is not consulted.
+
+The third call passes a whole validated part as the fields: `request.params`, `request.query`, `request.headers`, `request.cookies` or `request.body`, exactly as the request holds it. The logger recognises that object and writes it under the route's schema, as `request.classified('body')` would: declared keys only, `personal` values as `[personal]`, `secret` values as `[secret]`. Each key of an object or record part becomes one field, at most 32 of them. A part whose schema is not a plain object or record, such as a union or a part marked as a whole, is written as one field named after the part, for example `{"body":"[personal]"}`.
+
+The logger recognises the part object itself, not its contents. Anything made from it is written as given, with no schema:
+
+- a copy, such as `{ ...request.body }` or `Object.assign({}, request.body)`;
+- a nested object or an array taken from a part, such as `request.body.address`;
+- a part of a route that declares no schema for it (`request.headers` without a `headers` schema is the raw headers);
+- the handler's reply body, or any object your own code builds.
+
+For these, pass the value through `request.classified(part, key)` or `classified(schema, value)`.
+
+A record's keys are written in full unless its key schema is `personal`: `t.record(t.string({ maxLength: 254, sensitivity: 'personal' }), t.integer(), { maxProperties: 50 })`. Each key is then written as `[personal]` followed by its position among the record's keys, `{"[personal]#1":3,"[personal]#2":5}`, so the count and shape of the record survive and no part of a key's text is written. The same holds for a whole record part, for `redact` and for the `details` of a 400. A personal key counts as a class of everything above it: a union holding such a record, given a value that matches no member, is written `[personal]`, as it would be for a personal value. A record marked `personal` or `secret` as a whole is still written as one marker.
+
+A string marked `sensitivity: 'public'` is written in full, exactly as one with no class. The class says that this was decided rather than forgotten, and the server option `requireSensitivity: true` makes `listen` refuse every string in a route's parts and responses that states none; see [classify data](../guides/classification.md#require-a-class-on-every-string).
 
 `request.classified(part, key)` pairs a part of the request (`'params'`, `'query'`, `'headers'`, `'cookies'` or `'body'`), or one key of it, with the route's own schema. For a value that is not part of a request, `classified` from `@skeld/core/log` pairs any value with a schema you give:
 

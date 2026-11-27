@@ -1,8 +1,8 @@
 // Does:  Opens the byte stream to a PostgreSQL server: the socket, the TLS request and the verified TLS handshake.
-// Holds: Every handshake rejects an unverified chain and checks the URL's host; no setting turns either off.
+// Holds: Every handshake verifies the chain and the URL's host and refuses TLS below 1.2; no setting relaxes any.
 
 import { connect as connectTcp, type Socket } from 'node:net';
-import { checkServerIdentity, connect as connectTls, type TLSSocket } from 'node:tls';
+import tls, { checkServerIdentity, connect as connectTls, type SecureVersion, type TLSSocket } from 'node:tls';
 import type { ConnectStage } from '../data-error/types.ts';
 import type { Reason } from '../data-error/reason.ts';
 import type { PostgresTarget } from './target.ts';
@@ -16,6 +16,14 @@ const KEEPALIVE_MS = 60_000;
 
 // Why: Each step reads failures through its own listener, later ones arrive as close; this stops an error throwing.
 const ignore = (): void => undefined;
+
+// Why: TLS 1.2 is the floor; a process default raised above it (a flag or an assignment) is kept, never lowered.
+const VERSIONS: readonly SecureVersion[] = ['TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3'];
+
+function minVersion(): SecureVersion {
+  const current = tls.DEFAULT_MIN_VERSION;
+  return VERSIONS.indexOf(current) > VERSIONS.indexOf('TLSv1.2') ? current : 'TLSv1.2';
+}
 
 const S = 0x53;
 const N = 0x4e;
@@ -155,6 +163,7 @@ function handshake(socket: Socket, target: PostgresTarget, signal: AbortSignal):
       ...identity,
       rejectUnauthorized: true,
       checkServerIdentity: verifyHost,
+      minVersion: minVersion(),
       ...(target.ca === null ? {} : { ca: [...target.ca] }),
       ALPNProtocols: ['postgresql'],
     });

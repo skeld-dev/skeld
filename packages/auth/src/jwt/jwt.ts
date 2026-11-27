@@ -35,6 +35,10 @@ async function keyOf(policy: JwtPolicy, jws: Jws, deps: PartDeps, request: GateR
   return found.kind === 'key' ? found : { kind: 'invalid' };
 }
 
+function typeHolds(policy: JwtPolicy, jws: Jws): boolean {
+  return policy.tokenTypes === null || (jws.typ !== null && policy.tokenTypes.has(jws.typ));
+}
+
 function claimsHold(policy: JwtPolicy, jws: Jws): boolean {
   const { iss, aud, sub } = jws.payload;
   const audience = Array.isArray(aud) ? aud.includes(policy.audience) : aud === policy.audience;
@@ -68,7 +72,7 @@ async function verifyToken(
   if (found.kind !== 'key') {
     return found.kind === 'invalid' ? INVALID : UNAVAILABLE;
   }
-  if (!signatureHolds(jws, found.key) || !claimsHold(policy, jws)) {
+  if (!signatureHolds(jws, found.key) || !typeHolds(policy, jws) || !claimsHold(policy, jws)) {
     return INVALID;
   }
   const issuer = policy.issuer;

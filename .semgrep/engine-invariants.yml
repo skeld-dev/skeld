@@ -26,12 +26,12 @@ rules:
     severity: ERROR
     message: >-
       The engine imports node:fs, node:child_process, node:vm or node:worker_threads, which only the
-      diagnostic recorder in packages/core/src/diag/ may use.
+      diagnostic recorder in packages/core/src/diag/recorder/ may use.
     paths:
       include:
         - "/packages/core/src/"
       exclude:
-        - "/packages/core/src/diag/"
+        - "/packages/core/src/diag/recorder/"
         - "/packages/core/src/log/stdout-writer.ts"
         - "**/dist/**"
         - "**/.tsout/**"
@@ -87,13 +87,13 @@ rules:
     languages: [ typescript ]
     severity: ERROR
     message: >-
-      node:diagnostics_channel is imported outside packages/core/src/diag/; lifecycle points are internal
+      node:diagnostics_channel is imported outside packages/core/src/diag/recorder/; lifecycle points are internal
       calls with no subscriber list (ADR-056).
     paths:
       include:
         - "/packages/core/src/"
       exclude:
-        - "/packages/core/src/diag/"
+        - "/packages/core/src/diag/recorder/"
         - "**/dist/**"
         - "**/.tsout/**"
     patterns:
@@ -128,7 +128,7 @@ rules:
       exclude:
         - "/packages/core/src/request/json.ts"
         - "/packages/core/src/client/response.ts"
-        - "/packages/core/src/diag/"
+        - "/packages/core/src/diag/recorder/"
         - "**/dist/**"
         - "**/.tsout/**"
     pattern: JSON.parse(...)
@@ -202,7 +202,7 @@ rules:
       include:
         - "/packages/core/src/"
       exclude:
-        - "/packages/core/src/diag/"
+        - "/packages/core/src/diag/recorder/"
         - "**/dist/**"
         - "**/.tsout/**"
     pattern-either:
@@ -229,7 +229,7 @@ rules:
       include:
         - "/packages/core/src/"
       exclude:
-        - "/packages/core/src/diag/"
+        - "/packages/core/src/diag/recorder/"
         - "**/dist/**"
         - "**/.tsout/**"
     pattern: process.env

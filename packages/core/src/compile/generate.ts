@@ -27,8 +27,9 @@ function compile<F>(source: string, isMade: (made: unknown) => made is F): F {
   return made;
 }
 
-export function generateCheck(schema: Schema): Check {
-  return compile(emitCheck(schema), isCheck);
+// Does:  Compiles a schema's check; with wellFormed, as request validation runs it, a string must be well-formed too.
+export function generateCheck(schema: Schema, wellFormed = false): Check {
+  return compile(emitCheck(schema, wellFormed), isCheck);
 }
 
 export function generateSerializer(schema: Schema): Serializer {

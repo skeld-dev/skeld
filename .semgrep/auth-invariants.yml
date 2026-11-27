@@ -184,3 +184,51 @@ rules:
       category: security
       references:
         - ".project/adr/085-build-skeld-auth-as-one-workspace-with-its-own-diag-and-semgrep-rules.md"
+  - id: auth-statement-text-built-from-values
+    languages: [ typescript ]
+    severity: ERROR
+    message: >-
+      A template literal with a substitution or a + concatenation is passed as the text of query, prepare
+      or exec in the auth stores; statement text is a module constant and values travel as parameters.
+    paths:
+      include:
+        - "/packages/auth/src/postgres/"
+        - "/packages/auth/src/sqlite/"
+        - "/packages/auth/src/store/"
+      exclude:
+        - "**/dist/**"
+        - "**/.tsout/**"
+    patterns:
+      - pattern-either:
+          - pattern: $S.$M(`...${$E}...`, ...)
+          - pattern: $S.$M($A + $B, ...)
+      - metavariable-regex:
+          metavariable: $M
+          regex: ^(query|prepare|exec)$
+    metadata:
+      category: security
+      references:
+        - ".project/adr/085-build-skeld-auth-as-one-workspace-with-its-own-diag-and-semgrep-rules.md"
+  - id: auth-statement-constant-joins-a-value
+    languages: [ typescript ]
+    severity: ERROR
+    message: >-
+      A statement in the auth stores substitutes or concatenates something other than a string literal or
+      an UPPER_SNAKE_CASE module constant (CLOCK, SCHEMA_VERSION); values travel as parameters.
+    paths:
+      include:
+        - "/packages/auth/src/postgres/units.ts"
+        - "/packages/auth/src/postgres/runner.ts"
+        - "/packages/auth/src/sqlite/units.ts"
+        - "/packages/auth/src/store/schema.ts"
+    pattern-either:
+      - pattern-regex: |-
+          \$\{(?![A-Z][A-Z0-9_]*\})
+      - pattern-regex: |-
+          ['"`]\s*\+(?!\s*(?:['"`]|[A-Z][A-Z0-9_]*\b(?!\s*[.(\[])))
+      - pattern-regex: |-
+          (?:(?<![\w$.])(?![A-Z][A-Z0-9_]*\s*\+)[\w$.]+|[)\]])\s*\+\s*['"`]
+    metadata:
+      category: security
+      references:
+        - ".project/adr/085-build-skeld-auth-as-one-workspace-with-its-own-diag-and-semgrep-rules.md"

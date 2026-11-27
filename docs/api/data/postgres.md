@@ -4,7 +4,7 @@
 
 The options of `createPostgresDatabase`; an unknown key is refused with BootError `INVALID_OPTION`.
 
-Each bound is a positive integer: a timer at most 2,147,483,647 ms, a byte bound at most 1 GiB.
+Each bound is a positive integer: a timer at most 2,147,483,647 ms, a byte bound at most 1 GiB (`maxResultBytes` less).
 
 ```ts
 export interface PostgresOptions {
@@ -36,7 +36,7 @@ export interface PostgresOptions {
 | `acquireTimeoutMs`  | Time to wait for a connection, queueing and connecting, in milliseconds (default 5,000); then `POOL_TIMEOUT`.         |
 | `connectTimeoutMs`  | Time to open one connection, in milliseconds (default 5,000); then `CONNECT_FAILED`.                                  |
 | `maxLifetimeMs`     | A connection's lifetime, in milliseconds, plus 0 to 20 % (default 1,800,000); it closes at its next return.           |
-| `maxResultBytes`    | Memory one result may hold, 288 bytes a row and 48 a value plus the values' own bytes (default 16 MiB, up to 1 GiB).  |
+| `maxResultBytes`    | Memory one result may hold, 288 bytes a row and 48 a value plus the values' own bytes (default 16 MiB).               |
 | `maxParameterBytes` | UTF-8 bytes of a query's text plus its parameters, or of a script's text, at most (default 4 MiB, up to 1 GiB).       |
 
 Source: `packages/data/src/postgres/types.ts:10`

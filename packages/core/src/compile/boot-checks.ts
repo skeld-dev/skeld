@@ -26,12 +26,15 @@ function inspectedParts(route: RouteDefinition): readonly InspectedPart[] {
   ];
 }
 
-export function checkRouteSchemas(route: RouteDefinition): { readonly part: string; readonly finding: Finding } | null {
+export function checkRouteSchemas(
+  route: RouteDefinition,
+  classes: boolean,
+): { readonly part: string; readonly finding: Finding } | null {
   for (const { part, schema, role } of inspectedParts(route)) {
     if (schema === null || schema === undefined) {
       continue;
     }
-    const [finding] = inspectSchema(schema, role);
+    const [finding] = inspectSchema(schema, role, classes);
     if (finding !== undefined) {
       return { part, finding };
     }

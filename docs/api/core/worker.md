@@ -8,7 +8,7 @@ A function that declares routes, hooks and plugins on the child scope it is give
 export type Plugin<A extends AccessTypes = NoAccess> = (scope: Scope<A>) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:554`
+Source: `packages/core/src/server/types.ts:572`
 
 ## RegisterOptions
 
@@ -24,7 +24,7 @@ export interface RegisterOptions {
 | ------ | ------------------------------------------------------------------------------------------------------ |
 | `name` | The plugin's name in boot errors (default the function's name, or `plugin #<n>` for an anonymous one). |
 
-Source: `packages/core/src/server/types.ts:557`
+Source: `packages/core/src/server/types.ts:575`
 
 ## Scope
 
@@ -68,7 +68,7 @@ export interface Scope<A extends AccessTypes = NoAccess> {
 | `setErrorHandler` | Sets this scope's error handler.                                                                                         |
 | `register`        | Adds a plugin, which `listen` or a worker's `start` runs in order with a child scope of this one.                        |
 
-Source: `packages/core/src/server/types.ts:501`
+Source: `packages/core/src/server/types.ts:519`
 
 ## WorkerOptions
 

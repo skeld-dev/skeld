@@ -1,5 +1,5 @@
 // Does:  Builds the closure check for a schema: the validator that generates no code.
-// Holds: It accepts exactly the values the generated check accepts; neither may change without the other.
+// Holds: It accepts exactly what the generated check accepts outside request mode; neither changes without the other.
 
 import { isModelSchema, type ModelSchema } from './node.ts';
 import type {
