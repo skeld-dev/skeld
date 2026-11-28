@@ -12,17 +12,17 @@ Report a security problem in skeld through a private GitHub advisory, with enoug
 
 ## How to report
 
-Open a private advisory on GitHub: the **Security** tab of [`skeld-dev/skeld`](https://github.com/skeld-dev/skeld), then **Report a vulnerability**, or go straight to <https://github.com/skeld-dev/skeld/security/advisories/new>. Only you and the maintainer can read it.
+Open a private advisory on GitHub: the **Security** tab of [`skeld-dev/skeld`](https://github.com/skeld-dev/skeld), then **Report a vulnerability**, or go straight to <https://github.com/skeld-dev/skeld/security/advisories/new>. Only you and the maintainers can read it.
 
 Do not open a public issue, discussion or pull request for a suspected weakness. That hands the problem to everyone before a fix exists.
 
 ## What happens next
 
-| Step      | What happens                                                                                                         |
-| --------- | -------------------------------------------------------------------------------------------------------------------- |
-| Reproduce | The maintainer tries to reproduce the report and tells you what was found, including when skeld behaves as designed. |
-| Fix       | A confirmed weakness is fixed in a new release of all four packages. Older versions are not patched.                 |
-| Credit    | The release notes describe the fix and name you, if you want to be named.                                            |
+| Step      | What happens                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------ |
+| Reproduce | The maintainers try to reproduce the report and tell you what was found, including when skeld behaves as designed. |
+| Fix       | A confirmed weakness is fixed in a new release of all four packages. Older versions are not patched.               |
+| Credit    | The release notes describe the fix and name you, if you want to be named.                                          |
 
 No response time is promised, and there is no reward programme.
 

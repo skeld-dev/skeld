@@ -4,7 +4,7 @@ Report a security problem in skeld privately, with enough detail for the maintai
 
 ## Reporting a vulnerability
 
-Open a private advisory: this repository's **Security** tab, then **Report a vulnerability**, or go straight to <https://github.com/skeld-dev/skeld/security/advisories/new>. Only you and the maintainer can read it.
+Open a private advisory: this repository's **Security** tab, then **Report a vulnerability**, or go straight to <https://github.com/skeld-dev/skeld/security/advisories/new>. Only you and the maintainers can read it.
 
 Do not open a public issue or pull request for a suspected weakness. That hands the problem to everyone before a fix exists.
 
@@ -22,11 +22,11 @@ Leave out real credentials, tokens and personal data. A made-up value shows the 
 
 ## What happens next
 
-| Step      | What happens                                                                                                         |
-| --------- | -------------------------------------------------------------------------------------------------------------------- |
-| Reproduce | The maintainer tries to reproduce the report and tells you what was found, including when skeld behaves as designed. |
-| Fix       | A confirmed weakness is fixed in a new release of all four packages.                                                 |
-| Credit    | The release notes describe the fix and name you, if you want to be named.                                            |
+| Step      | What happens                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------ |
+| Reproduce | The maintainers try to reproduce the report and tell you what was found, including when skeld behaves as designed. |
+| Fix       | A confirmed weakness is fixed in a new release of all four packages.                                               |
+| Credit    | The release notes describe the fix and name you, if you want to be named.                                          |
 
 No response time is promised, and there is no reward programme.
 
