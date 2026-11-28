@@ -1,0 +1,21 @@
+name: Feature request
+description: A use case skeld does not cover.
+labels: [ enhancement ]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case
+      description: What you are building, and where skeld stops you or makes it harder than it should be.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would expect
+      description: The behaviour or the API you have in mind, if you have one.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today
+      description: The workaround you use, and what it costs you.

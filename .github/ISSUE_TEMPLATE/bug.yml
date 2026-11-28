@@ -1,0 +1,57 @@
+name: Bug report
+description: skeld does something other than what its documentation says.
+labels: [ bug ]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem does not belong here. Report it privately through the [Security tab](https://github.com/skeld-dev/skeld/security/advisories/new).
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - "@skeld/core"
+        - "@skeld/auth"
+        - "@skeld/openapi"
+        - "@skeld/data"
+        - Documentation or website
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: 0.4.6
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node version
+      description: The output of `node --version`.
+      placeholder: v26.13.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest contract, request or program that shows it. A raw request is better than a description of one.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What the documentation says should happen, with a link to the page if you have one.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The response, the error or the log line. Remove real credentials, tokens and personal data.
+    validations:
+      required: true

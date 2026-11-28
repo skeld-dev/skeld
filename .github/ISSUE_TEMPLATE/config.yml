@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/skeld-dev/skeld/security/advisories/new
+    about: Report it privately. Do not open a public issue for a suspected weakness.
+  - name: Documentation
+    url: https://skeld.dev/docs/
+    about: Guides, references and the API of all four packages.
