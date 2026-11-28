@@ -18,6 +18,7 @@ type Read = { readonly value: unknown } | { readonly unread: string };
 const repository = 'skeld-dev/skeld';
 const rulesetName = 'Protect main';
 const requiredCheck = 'Checks';
+const guidePattern = 'pnpm/action-setup';
 const packages = ['@skeld/core', '@skeld/auth', '@skeld/openapi', '@skeld/data'];
 const root = new URL('..', import.meta.url).pathname;
 const byHand = [
@@ -167,14 +168,13 @@ function matches(pattern: string, action: string): boolean {
 function compareSelectedActions(selected: unknown): readonly Row[] {
   const used = usedActions();
   const patterns = list(field(selected, 'patterns_allowed')).map(String);
-  const githubOwned = field(selected, 'github_owned_allowed') === true;
-  // Why: With GitHub-owned actions allowed, every action under actions/ and github/ runs without a pattern.
-  const owned = (action: string): boolean => githubOwned && /^(actions|github)\//.test(action);
-  const uncovered = used.filter((action) => !owned(action) && !patterns.some((pattern) => matches(pattern, action)));
+  const uncovered = used.filter(
+    (action) => !/^(actions|github)\//.test(action) && !patterns.some((pattern) => matches(pattern, action)),
+  );
   const extra = patterns.filter((pattern) => !used.some((action) => matches(pattern, action)));
   return [
     row(
-      field(selected, 'github_owned_allowed') === false,
+      field(selected, 'github_owned_allowed') === true,
       'Actions policy',
       `all GitHub-owned actions allowed: ${String(field(selected, 'github_owned_allowed'))}`,
     ),
@@ -189,6 +189,11 @@ function compareSelectedActions(selected: unknown): readonly Row[] {
       `used in workflows but not allowed: ${uncovered.join(', ') || 'none'}`,
     ),
     row(extra.length === 0, 'Actions policy', `allowed but used by no workflow: ${extra.join(', ') || 'none'}`),
+    row(
+      patterns.length === 1 && patterns[0]?.split('@')[0] === guidePattern,
+      'Actions policy',
+      `patterns allowed: ${patterns.join(', ') || 'none'}; releasing.md: only ${guidePattern}`,
+    ),
   ];
 }
 
@@ -198,7 +203,7 @@ function compareActions(permissions: unknown): readonly Row[] {
     row(
       allowed === 'selected',
       'Actions policy',
-      `allowed actions: ${String(allowed)}; releasing.md: the ones the workflows use`,
+      `allowed actions: ${String(allowed)}; releasing.md: GitHub-created actions plus ${guidePattern}`,
     ),
     row(
       field(permissions, 'sha_pinning_required') === true,

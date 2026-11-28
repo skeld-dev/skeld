@@ -31,7 +31,7 @@ After the first push, configure the repository:
 - Restrict creation, updates and deletion of `v*` tags to maintainers. Disable force pushes to `main`.
 - Require review of workflow and package changes using `.github/CODEOWNERS` when another maintainer
   is available. Do not require a solo author to approve their own pull request.
-- Limit Actions to the actions used in the committed workflows and require full commit SHA pins.
+- Limit Actions to actions created by GitHub plus `pnpm/action-setup`, the one action from another publisher, and require full commit SHA pins. Actions from verified creators are not allowed as a group.
   Keep workflow permissions read-only by default. Fork pull requests get no release credentials.
 - Create an `npm` environment restricted to the `main` branch. A reviewed version bump merged
   through required CI authorizes publication; no manual npm staging approval is required.
