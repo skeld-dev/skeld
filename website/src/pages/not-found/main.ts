@@ -3,7 +3,8 @@
 
 import { configure, disposeTree, render } from '@lightstart/light/html';
 import { effect } from '@lightstart/light/signals';
-import { mountNavigation, siteHeader } from '../../components/site-header.ts';
+import { siteHeader } from '../../components/site-header.ts';
+import { mountNavigation } from '../../components/site-menu.ts';
 
 const header = document.getElementById('not-found-site-header');
 if (header === null) {

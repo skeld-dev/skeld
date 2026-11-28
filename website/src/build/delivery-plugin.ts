@@ -69,6 +69,9 @@ export function deliveryPlugin(): Plugin {
         '/assets/*',
         '  Cache-Control: public, max-age=3600',
         '',
+        '/bundle/*',
+        '  Cache-Control: public, max-age=31536000, immutable',
+        '',
         '/robots.txt',
         '  Content-Type: text/plain; charset=utf-8',
         '',
@@ -108,8 +111,8 @@ export function deliveryPlugin(): Plugin {
       ];
       const urls: string[] = [];
       for (const [name, entry] of Object.entries(bundle)) {
-        if (/^assets\/[^/]+-[\w-]{8}\.(?:js|css)$/.test(name)) {
-          headers.push(`/${name}`, '  ! Cache-Control', '  Cache-Control: public, max-age=31536000, immutable', '');
+        if (name.startsWith('bundle/') && !/^bundle\/[^/]+-[\w-]{8}\.\w+$/.test(name)) {
+          throw new Error(`Unhashed file in the immutable bundle folder: ${name}`);
         }
         if (entry.type !== 'asset' || !name.endsWith('.html')) {
           continue;

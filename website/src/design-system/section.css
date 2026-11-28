@@ -1,0 +1,349 @@
+/* Does: Lays out the security section: a hero, tabs for its five pages, and long pages folded into groups. */
+/* Holds: The current tab and each cell's answer are told apart by more than colour; only chevrons move. */
+
+/* Why: The three hero pictures share one frame, and their contents scale with it as an image would. */
+.section-summary {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 8 / 5;
+  margin: 0;
+  padding: 20px 24px;
+  background: var(--color-editor);
+  color: var(--color-editor-ink);
+  font-size: clamp(10px, 2.35cqi, 12px);
+  line-height: 1.4;
+}
+.section-summary-grid,
+.section-questions,
+.section-answers,
+.section-bars {
+  flex: 1;
+  min-height: 0;
+}
+.section-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(6, 5.5cqi);
+  grid-auto-rows: 1fr;
+  align-items: center;
+  column-gap: 2cqi;
+}
+.section-summary-kind {
+  color: var(--color-editor-muted);
+  font-family: var(--font-mono);
+  text-align: center;
+}
+.section-summary-cell {
+  display: block;
+  width: 2.9cqi;
+  height: 2.9cqi;
+  justify-self: center;
+  border: 1px solid var(--color-editor-line);
+}
+.section-summary-cell:is([data-answer="Covered"], [data-answer="By default"], [data-fill="solid"]) {
+  border-color: var(--color-editor-property);
+  background: var(--color-editor-property);
+}
+.section-summary-cell:is([data-answer="Partly"], [data-answer="Provided"], [data-fill="tinted"]) {
+  border-color: var(--color-editor-property);
+  background: color-mix(in srgb, var(--color-editor-property) 30%, transparent);
+}
+.section-summary-cell:is([data-answer="Yours"], [data-fill="outlined"]) {
+  border-color: var(--color-editor-ink);
+}
+.section-answers {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6cqi;
+}
+.section-bar {
+  display: block;
+  width: 100%;
+  height: 5cqi;
+  overflow: visible;
+}
+.section-bar rect {
+  fill: none;
+  stroke: var(--color-editor-line);
+  vector-effect: non-scaling-stroke;
+}
+.section-bar :is([data-answer="By default"], [data-fill="solid"]) {
+  fill: var(--color-editor-property);
+  stroke: var(--color-editor-property);
+}
+.section-bar :is([data-answer="Provided"], [data-fill="tinted"]) {
+  fill: color-mix(in srgb, var(--color-editor-property) 30%, transparent);
+  stroke: var(--color-editor-property);
+}
+.section-bar :is([data-answer="Yours"], [data-fill="outlined"]) {
+  stroke: var(--color-editor-ink);
+}
+.section-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3cqi;
+  margin: 0;
+}
+.section-totals dd {
+  margin: 0 0 1cqi;
+  font-size: 8cqi;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.section-totals dt {
+  display: flex;
+  align-items: center;
+  gap: 1.5cqi;
+  color: var(--color-editor-muted);
+}
+.section-totals .section-summary-cell {
+  flex: none;
+  width: 2.4cqi;
+  height: 2.4cqi;
+}
+.section-bars {
+  display: grid;
+  grid-auto-rows: 1fr;
+  margin: 0;
+}
+.section-bars > div {
+  display: grid;
+  grid-template-columns: 44cqi minmax(0, 1fr);
+  align-items: center;
+  gap: 2cqi;
+}
+.section-bars dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5cqi;
+  align-items: center;
+  gap: 2cqi;
+  margin: 0;
+  color: var(--color-editor-muted);
+  font-family: var(--font-mono);
+  text-align: right;
+}
+.section-bars .section-bar {
+  height: 2.2cqi;
+}
+.section-questions {
+  display: grid;
+  grid-auto-rows: 1fr;
+  margin: 0;
+}
+.section-questions > div {
+  display: grid;
+  grid-template-columns: 32cqi minmax(0, 1fr);
+  align-items: center;
+  gap: 3cqi;
+  border-top: 1px solid var(--color-editor-line);
+}
+.section-questions > div:first-child {
+  border-top: 0;
+}
+.section-questions dt {
+  display: flex;
+  gap: 2cqi;
+  font-weight: 600;
+}
+.section-question-letter {
+  width: 2.4cqi;
+  color: var(--color-editor-property);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+.section-questions dd {
+  margin: 0;
+  color: var(--color-editor-muted);
+}
+.section-summary figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1cqi 3cqi;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-editor-line);
+  color: var(--color-editor-muted);
+}
+.section-summary-legend,
+.section-summary-legend > span {
+  display: flex;
+  align-items: center;
+}
+.section-summary-legend {
+  gap: 3cqi;
+}
+.section-summary-legend > span {
+  gap: 1.5cqi;
+}
+.section-summary-legend .section-summary-cell {
+  width: 2.4cqi;
+  height: 2.4cqi;
+}
+.section-summary-link {
+  color: var(--color-editor-property);
+  font-weight: 600;
+}
+.section-summary-link:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.section-tabs {
+  display: flex;
+  gap: 32px;
+  overflow-x: auto;
+  box-shadow: inset 0 -1px var(--color-line);
+}
+.section-tabs a {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: 52px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-readable);
+  font-size: 14px;
+}
+.section-tabs a:is(:hover, :focus-visible) {
+  color: var(--color-frost);
+}
+.section-tabs a[aria-current="page"] {
+  border-color: var(--color-ice);
+  color: var(--color-ice);
+}
+.section-body {
+  padding-block: 40px 96px;
+}
+.section-body > .docs-prose > h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.section-group {
+  border-top: 1px solid var(--color-line);
+}
+.section-group:last-child {
+  border-bottom: 1px solid var(--color-line);
+}
+.section-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding-block: 12px;
+  color: var(--color-frost);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.4;
+  list-style: none;
+  cursor: pointer;
+}
+.section-group > summary::-webkit-details-marker {
+  display: none;
+}
+.section-group > summary:hover,
+.section-group[open] > summary {
+  color: var(--color-ice);
+}
+.section-group > summary:focus-visible {
+  outline: 2px solid var(--color-ice);
+  outline-offset: -2px;
+}
+.section-group-title {
+  flex: 1;
+}
+.section-group-count {
+  color: var(--color-quiet);
+  font: 11px / 1.5 var(--font-mono);
+  white-space: nowrap;
+}
+.section-group-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  transition: transform var(--motion-duration);
+}
+.section-group[open] .section-group-chevron {
+  transform: rotate(90deg);
+}
+.section-group-body {
+  padding-bottom: 24px;
+}
+.section-group-body > :is(p, ul, ol) {
+  max-width: 760px;
+}
+.section-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 3vw, 48px);
+  margin-top: 20px;
+}
+.section-columns .section-column-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-readable);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.section-column-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--color-ice);
+}
+.section-column-mark[data-answer="By default"] {
+  background: var(--color-ice);
+}
+.section-column-mark[data-answer="Provided"] {
+  background: color-mix(in srgb, var(--color-ice) 30%, transparent);
+}
+.section-columns .section-column ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.section-columns .section-column li {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+@media (max-width: 1120px) {
+  .section-summary {
+    max-width: 560px;
+  }
+}
+@media (max-width: 900px) {
+  .section-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .section-summary {
+    aspect-ratio: auto;
+  }
+  .section-tabs {
+    gap: 24px;
+  }
+  .section-group > summary {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .section-group-chevron {
+    transition: none;
+  }
+}

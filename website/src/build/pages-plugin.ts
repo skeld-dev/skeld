@@ -9,7 +9,7 @@ import type { Connect, Plugin } from 'vite';
 import { homePage } from '../pages/home/page.ts';
 import { contributingPage } from '../pages/contributing/page.ts';
 import { privacyPage } from '../pages/privacy/page.ts';
-import { securityPage } from '../pages/security/page.ts';
+import { sectionPage } from '../components/section-page.ts';
 import { explorePage } from '../pages/explore/page.ts';
 import { termsPage } from '../pages/terms/page.ts';
 import { notFoundPage } from '../pages/not-found/page.ts';
@@ -19,7 +19,32 @@ const pages = [
   { name: 'home', url: '/', render: homePage },
   { name: 'docs', url: '/docs/', render: undefined },
   { name: 'explore', url: '/explore/', render: explorePage },
-  { name: 'security', url: '/security/', render: securityPage },
+  { name: 'modules', url: '/modules/', render: () => sectionPage('/modules/') },
+  { name: 'modules-core', url: '/modules/core/', render: () => sectionPage('/modules/core/') },
+  { name: 'modules-auth', url: '/modules/auth/', render: () => sectionPage('/modules/auth/') },
+  { name: 'modules-openapi', url: '/modules/openapi/', render: () => sectionPage('/modules/openapi/') },
+  { name: 'modules-data', url: '/modules/data/', render: () => sectionPage('/modules/data/') },
+  { name: 'security', url: '/security/', render: () => sectionPage('/security/') },
+  {
+    name: 'security-threat-model',
+    url: '/security/threat-model/',
+    render: () => sectionPage('/security/threat-model/'),
+  },
+  {
+    name: 'security-who-owns-what',
+    url: '/security/who-owns-what/',
+    render: () => sectionPage('/security/who-owns-what/'),
+  },
+  {
+    name: 'security-known-limits',
+    url: '/security/known-limits/',
+    render: () => sectionPage('/security/known-limits/'),
+  },
+  {
+    name: 'security-report-a-weakness',
+    url: '/security/report-a-weakness/',
+    render: () => sectionPage('/security/report-a-weakness/'),
+  },
   { name: 'contributing', url: '/contributing/', render: contributingPage },
   { name: 'privacy', url: '/privacy/', render: privacyPage },
   { name: 'terms', url: '/terms/', render: termsPage },

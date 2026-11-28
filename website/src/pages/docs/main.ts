@@ -3,7 +3,8 @@
 
 import { configure, disposeTree, render } from '@lightstart/light/html';
 import { effect } from '@lightstart/light/signals';
-import { mountNavigation, siteHeader } from '../../components/site-header.ts';
+import { siteHeader } from '../../components/site-header.ts';
+import { mountNavigation } from '../../components/site-menu.ts';
 import { mountReading } from './reading.ts';
 import { mountMarkdown } from './markdown.ts';
 import { mountSearch } from './search.ts';
@@ -14,7 +15,7 @@ if (header === null) {
 }
 // Why: Direct renderer entries must install the signal effect adapter before adoption.
 configure({ effect });
-render(siteHeader('docs'), header, { adopt: true });
+render(siteHeader('/docs/'), header, { adopt: true });
 const cleanups = [mountNavigation(header), mountSearch(document), mountReading(document), mountMarkdown(document)];
 document.documentElement.dataset.enhanced = 'true';
 if (import.meta.hot !== undefined) {

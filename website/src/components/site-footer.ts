@@ -14,34 +14,37 @@ export function siteFooter() {
           </div>
           <nav class="footer-navigation" aria-label="Footer navigation">
             <div>
-              <h2 id="footer-documentation">Documentation</h2>
-              <ul aria-labelledby="footer-documentation" role="list">
+              <h2 id="footer-docs">Docs</h2>
+              <ul aria-labelledby="footer-docs" role="list">
                 <li><a href="/docs/guides/install/">Get started</a></li>
                 <li><a href="/docs/">Overview</a></li>
-                <li><a href="/docs/api/">Core API</a></li>
+                <li><a href="/docs/api/">API reference</a></li>
+                <li><a href="/explore/">Examples</a></li>
               </ul>
             </div>
             <div>
-              <h2 id="footer-resources">Resources</h2>
-              <ul aria-labelledby="footer-resources" role="list">
-                <li><a href="/explore/">Explore examples</a></li>
-                <li><a href="/security/">Security</a></li>
-                <li><a href="/docs/concepts/threat-model/">Threat model</a></li>
+              <h2 id="footer-security">Security</h2>
+              <ul aria-labelledby="footer-security" role="list">
+                <li><a href="/security/">Overview</a></li>
+                <li><a href="/security/threat-model/">Threat model</a></li>
+                <li><a href="/security/known-limits/">Known limits</a></li>
+                <li><a href="/security/report-a-weakness/">Report a weakness</a></li>
               </ul>
             </div>
             <div>
               <h2 id="footer-project">Project</h2>
               <ul aria-labelledby="footer-project" role="list">
+                <li><a href="/modules/">Modules</a></li>
                 <li><a href="https://github.com/skeld-dev/skeld">GitHub <span class="footer-external" aria-hidden="true">↗</span></a></li>
+                <li><a href="https://www.npmjs.com/package/@skeld/core">npm <span class="footer-external" aria-hidden="true">↗</span></a></li>
                 <li><a href="/contributing/">Contributing</a></li>
-                <li><a href="/license.txt">MIT license</a></li>
               </ul>
             </div>
           </nav>
         </div>
         <div class="footer-bottom">
           <span class="footer-copyright">© 2026 ul0gic</span>
-          <nav class="footer-legal" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
+          <nav class="footer-legal" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/license.txt">MIT license</a></nav>
           <a class="footer-note" href="https://github.com/alantriesagain/lightstart">Built with Lightstart</a>
           <a href="#top" class="back-top">Back to top<svg aria-hidden="true"><use href="#arrow" transform="rotate(-90 12 12)"></use></svg></a>
         </div>

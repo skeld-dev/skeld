@@ -7,6 +7,7 @@ export interface DocDefinition {
   label: string;
   group: string;
   parent?: string;
+  branch?: string;
 }
 export interface DocHeading {
   id: string;
@@ -20,6 +21,7 @@ export interface DocPage extends DocDefinition {
   description: string;
   html: string;
   headings: DocHeading[];
+  diagrams: string[];
 }
 export interface SearchEntry {
   url: string;

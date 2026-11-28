@@ -4,7 +4,7 @@
 import tabs from '@lightstart/components/navigation/tabs.js';
 import View from '@lightstart/light';
 import { disposeTree, render } from '@lightstart/light/html';
-import { mountNavigation } from '../../components/site-header.ts';
+import { mountNavigation } from '../../components/site-menu.ts';
 import { mountContractWalkthrough } from './request-journey.ts';
 import { mountHeroMotion } from './hero-motion.ts';
 import { homePage } from './page.ts';

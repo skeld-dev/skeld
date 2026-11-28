@@ -91,7 +91,7 @@ export function contractWalkthrough() {
       <div class="section-shell journey-shell">
         <div class="journey-intro">
           <div><p class="section-label"><img src="/assets/skeld-icon.png" alt="" width="1254" height="1254" />From input to output</p><h2 id="contract-title">Follow a request.</h2></div>
-          <p>See what reaches your handler.<br />And what leaves it.</p>
+          <p>See what reaches your handler<br />and what leaves it.</p>
         </div>
         <div class="journey-canvas" data-step=${() => journeyStep.value} data-invalid=${() => String(journeyInvalid.value)} data-playing=${() => String(journeyPlaying.value)}>
           <div class="journey-toolbar">
@@ -104,7 +104,7 @@ export function contractWalkthrough() {
           <div class="journey-workspace">
             <aside class="journey-contract" aria-label="Contract excerpt">
               <div class="journey-file"><span class="journey-file-icon" aria-hidden="true">{ }</span><span>projects.contract.ts</span></div>
-              <div class="journey-contract-intro"><strong>The contract stays here.</strong><p>Its rules follow the data.</p></div>
+              <div class="journey-contract-intro"><strong>The contract stays here.</strong><p>The highlight marks the rule each stage applies.</p></div>
               <pre class="journey-schema" tabindex="0" aria-label="Request and response schema excerpt"><code><span class="syntax-comment">// Request body</span>
 <span class="syntax-property">body</span>: t.<span class="syntax-function">object</span>({
   <span class="syntax-property">name</span>: t.<span class="syntax-function">string</span>({ <span class="schema-bound"><span class="syntax-property">maxLength</span>: <span class="syntax-number">24</span></span> }),
@@ -150,7 +150,7 @@ export function contractWalkthrough() {
             <button type="button" class="button journey-run" data-journey-run><span class="button-glyph" aria-hidden="true">${() => (journeyPlaying.value ? 'Ⅱ' : '→')}</span>${() => (journeyPlaying.value ? 'Pause' : 'Run request')}</button>
           </div>
         </div>
-        <div class="journey-caption"><span>Input limits. Typed handlers. Declared responses.</span><a href="/explore/">Explore more scenarios →</a></div>
+        <div class="journey-caption"><a href="/explore/">Explore more scenarios →</a></div>
       </div>
     </section>
   `;

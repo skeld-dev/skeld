@@ -11,6 +11,8 @@ export default defineConfig({
   plugins: [pagesPlugin(), docsPlugin(), deliveryPlugin()],
   build: {
     target: 'esnext',
+    // Why: Hashed bundles get their own folder so one header rule marks them all immutable.
+    assetsDir: 'bundle',
     rolldownOptions: { input: pageInputs },
   },
   server: { host: '0.0.0.0', port: 5173, strictPort: true },

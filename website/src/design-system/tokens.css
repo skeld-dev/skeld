@@ -61,4 +61,11 @@
   --button-gap-large: 12px;
   --motion-duration: 200ms;
   --motion-lift: -2px;
+  --motion-drawer: 240ms;
+  --motion-drawer-fade: 200ms;
+  --motion-crossfade: 150ms;
+  --motion-fade-reduced: 120ms;
+  --motion-drawer-shift: -12px;
+  --ease-drawer: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
 }

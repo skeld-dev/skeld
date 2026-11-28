@@ -16,9 +16,6 @@ export function symbols() {
             stroke-linecap="square"
           ></path>
         </symbol>
-        <symbol id="check" viewBox="0 0 20 20">
-          <path d="m4 10 4 4 8-8" fill="none" stroke="currentColor" stroke-width="1.5"></path>
-        </symbol>
       </defs>
     </svg>
   `;

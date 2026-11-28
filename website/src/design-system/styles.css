@@ -6,6 +6,7 @@
 @import "./base.css";
 @import "./components.css";
 @import "./layout.css";
+@import "./drawer.css";
 @import "./home.css";
 @import "./hero.css";
 @import "./request-journey.css";
@@ -16,7 +17,8 @@
 
 @import "./docs.css";
 
-@import "./security.css";
+@import "./page-hero.css";
+@import "./section.css";
 
 @import "./explore.css";
 

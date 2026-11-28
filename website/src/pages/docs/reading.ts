@@ -47,7 +47,7 @@ export function mountReading(root: ParentNode): () => void {
       { signal: lifetime.signal },
     );
   }
-  const headings = [...root.querySelectorAll<HTMLElement>('.docs-prose h2')];
+  const headings = [...root.querySelectorAll<HTMLElement>(':is(.docs-prose, .docs-landing) h2')];
   const links = root.querySelectorAll<HTMLAnchorElement>('[data-doc-heading]');
   const observer = new IntersectionObserver(
     () => {
