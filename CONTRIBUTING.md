@@ -2,7 +2,7 @@
 
 Useful contributions make a service easier to build, clarify a guarantee, or fix an observable defect. Keep each change focused enough that a reviewer can understand the problem, the resulting behavior, and the evidence.
 
-For a substantial API or behavior change, open an issue to discuss the use case and tradeoffs before building it. Small fixes and documentation corrections can go directly to a pull request. A bug report should include the Node and skeld versions, a minimal reproduction, and expected versus actual behavior; remove credentials and private data.
+For a substantial API or behavior change, open an issue to discuss the use case and tradeoffs before building it. Small fixes and documentation corrections can go directly to a pull request. Report a bug, ask a question or propose a feature through the [issue forms](https://github.com/skeld-dev/skeld/issues/new/choose). Report a security problem privately, as the [security policy](.github/SECURITY.md) describes, and never in a public issue.
 
 ## Set up the checkout
 
@@ -20,6 +20,17 @@ The repository uses pnpm workspaces and a single `pnpm-lock.yaml`. Use `pnpm ins
 Use public APIs in examples and behavioral tests. Keep related cases together under the [test category](tests/README.md#layout) that owns the behavior. A regression check should expose the original defect and pass after the fix; include a valid control so an unrelated failure cannot masquerade as success. Do not add tests that merely repeat implementation steps or weaken an expectation to make a failing check pass.
 
 Explain changed public behavior in the same pull request. Public API pages are generated from source documentation, while guides explain how to use the behavior. See [writing and checking documentation](docs/maintainers/writing-docs.md) for source ownership, example checks, and diagram guidance.
+
+## Follow the code around you
+
+New code should read like the code beside it. A review holds a change to these conventions:
+
+- **Layout.** One concern per module folder. No `index.ts` and no barrel files; import a module by its `.ts` path. A package's `exports` map is its only public surface.
+- **File headers.** Every source file opens with two comment lines: `// Does:` for the file's one job, and `// Holds:` for what it guarantees and a change must not break.
+- **Comments inside a file.** One labelled line, `Does:`, `Holds:` or `Why:`, and only where the code cannot say it. A `Why:` gives a reason, never a description of the next line. No `TODO` and no commented-out code.
+- **Public API.** Every exported symbol carries a doc comment of at most three lines: what it is, the rules its signature cannot show, and one example that runs. `pnpm run api-check` checks them.
+- **Dependencies.** The four packages contain no third-party code. Discuss a change that needs one in an issue first.
+- **Checks at the boundary.** Validate untrusted input where it enters and trust the typed code inside; do not repeat a check further in.
 
 ## Check the affected behavior
 
@@ -58,4 +69,6 @@ Describe the concrete problem and the resulting behavior. Include reproduction s
 
 Keep unrelated refactoring and generated output out of the diff. When a public API doc comment changes, regenerate its reference with `pnpm run api-docs` and include the resulting pages. Never include credentials or private request data in fixtures, logs, or screenshots.
 
-The documentation website should link to this guide rather than publish a second copy of the contribution instructions.
+## Who merges
+
+The maintainers review and merge every pull request. A pull request merges when it is up to date with `main`, `Checks` has passed and a maintainer accepts it.
