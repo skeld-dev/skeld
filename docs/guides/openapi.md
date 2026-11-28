@@ -2,11 +2,13 @@
 
 `@skeld/openapi` turns a contract into an OpenAPI 3.1.2 document. A declaration it cannot describe, such as a wildcard path or an unexposed secret in a response, is [refused with a located error](#when-generation-refuses), and no partial document is returned. Where OpenAPI has no keyword for a rule core enforces, such as string lengths counted in UTF-16 code units, the document carries an `x-skeld-` extension and the result a [located diagnostic](#what-the-document-cannot-say). Each route's [security alternatives](#describe-security) are checked against its declared access, every scheme they name must be defined and each scope list must fit its scheme; whether they match the auth configuration your server runs is not checked. Generation is offline and synchronous: `createOpenApi` reads the contract and the documentation you pass, returns the document with its diagnostics, and reads no file, environment variable or network. Writing or serving the result is your code's choice.
 
+Generate the document once, at startup or as a build step, and serve that copy. Never call `createOpenApi` in a request handler: each call runs to the end on the event loop, so every other request waits while one document is generated.
+
 ```sh
 npm install @skeld/openapi
 ```
 
-It needs Node 26.12 or later and `@skeld/core` `^0.4.5` as a peer dependency, and depends on nothing else. Exact signatures are in the [OpenAPI API reference](../api/openapi/openapi.md); every rule and refusal is in the [OpenAPI behavior reference](../reference/openapi.md).
+It needs Node 26.12 or later and `@skeld/core` `^0.4.6` as a peer dependency, and depends on nothing else. Exact signatures are in the [OpenAPI API reference](../api/openapi/openapi.md); every rule and refusal is in the [OpenAPI behavior reference](../reference/openapi.md).
 
 ## Generate a document
 
@@ -196,7 +198,7 @@ The extension keywords in one place:
 | `x-skeld-minDeclaredProperties`                    | open request object schemas  | The fewest declared properties present            |
 | `x-skeld-valueSchema`                              | cookie parameters            | The cookie's logical scalar schema                |
 | `x-skeld-parameterConstraints`                     | operations                   | Per part, `{ minDeclaredProperties, properties }` |
-| `x-sensitivity`                                    | any schema with a data class | `secret` or `personal`                            |
+| `x-sensitivity`                                    | any schema with a data class | `secret`, `personal` or `public`                  |
 
 ## Keep private text out
 

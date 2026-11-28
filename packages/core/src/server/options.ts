@@ -19,9 +19,14 @@ const DEFAULTS: ResolvedServerOptions = {
   requestTimeout: 300_000,
   headersTimeout: 60_000,
   maxHeaderSize: 16_384,
+  // Why: nginx's send_timeout default, also a timer between two writes rather than a deadline on the whole response.
+  sendTimeoutMs: 60_000,
+  // Why: Far above a proxy's pool to one origin, and a small share of the descriptors Node raises its soft limit to.
+  maxConnections: 10_000,
   // Why: Within the 29 to 60 s that common proxies in front allow (AWS API Gateway, nginx, AWS ALB).
   handlerTimeoutMs: 30_000,
   securityHeaders: true,
+  requireSensitivity: false,
   redirectOrigins: Object.freeze([]),
   cors: null,
   publicOrigin: Object.freeze([]),
@@ -30,7 +35,7 @@ const DEFAULTS: ResolvedServerOptions = {
 
 type LimitOption = Exclude<
   keyof ResolvedServerOptions,
-  'securityHeaders' | 'redirectOrigins' | 'cors' | 'publicOrigin' | 'csrf'
+  'securityHeaders' | 'requireSensitivity' | 'redirectOrigins' | 'cors' | 'publicOrigin' | 'csrf'
 >;
 
 // Why: Node's timers take a 32-bit signed delay and fire after 1 ms for anything larger (TimeoutOverflowWarning).
@@ -72,9 +77,12 @@ export function resolveServerOptions(options: ServerOptions): ResolvedServerOpti
       requestTimeout: positiveInteger('requestTimeout', options.requestTimeout),
       headersTimeout: positiveInteger('headersTimeout', options.headersTimeout),
       maxHeaderSize: positiveInteger('maxHeaderSize', options.maxHeaderSize),
+      sendTimeoutMs: positiveInteger('sendTimeoutMs', options.sendTimeoutMs, MAX_TIMER_MS),
+      maxConnections: positiveInteger('maxConnections', options.maxConnections),
       // biome-ignore lint/security/noSecrets: an option name, flagged only for the entropy of its letters
       handlerTimeoutMs: positiveInteger('handlerTimeoutMs', options.handlerTimeoutMs, MAX_TIMER_MS),
-      securityHeaders: resolveSecurityHeaders(options.securityHeaders),
+      securityHeaders: resolveSwitch('securityHeaders', options.securityHeaders),
+      requireSensitivity: resolveSwitch('requireSensitivity', options.requireSensitivity),
       redirectOrigins: resolveRedirectOrigins(options.redirectOrigins),
       cors: resolveCors(options.cors, 'server option cors', '') || null,
       publicOrigin: resolvePublicOrigin(options.publicOrigin),
@@ -98,12 +106,12 @@ function resolveRedirectOrigins(entries: readonly string[] | undefined): readonl
   return entries === undefined ? DEFAULTS.redirectOrigins : resolveOrigins(entries, 'server option redirectOrigins');
 }
 
-function resolveSecurityHeaders(value: boolean | undefined): boolean {
+function resolveSwitch(name: 'securityHeaders' | 'requireSensitivity', value: boolean | undefined): boolean {
   if (value === undefined) {
-    return DEFAULTS.securityHeaders;
+    return DEFAULTS[name];
   }
   if (typeof value !== 'boolean') {
-    throw invalidOption(`Invalid server option securityHeaders: must be a boolean, got ${typeof value}`);
+    throw invalidOption(`Invalid server option ${name}: must be a boolean, got ${typeof value}`);
   }
   return value;
 }

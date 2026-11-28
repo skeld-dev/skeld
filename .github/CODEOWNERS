@@ -1,7 +1,10 @@
-# Release and supply-chain changes require maintainer review.
+# Release, supply-chain and CI gate changes require maintainer review.
 /.github/ @ul0gic
 /.nvmrc @ul0gic
 /pnpm-workspace.yaml @ul0gic
 /pnpm-lock.yaml @ul0gic
 /**/package.json @ul0gic
 /website/wrangler.json @ul0gic
+/tools/ @ul0gic
+/tests/support/suites.ts @ul0gic
+/.semgrep/ @ul0gic

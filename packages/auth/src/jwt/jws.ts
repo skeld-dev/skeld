@@ -9,15 +9,25 @@ const BASE64URL = /^[A-Za-z0-9_-]+$/;
 // Why: RFC 7515 sections 4.1.2 to 4.1.6 and 4.1.11 let a header carry or point at its own key or demand extensions.
 const REFUSED_MEMBERS = ['jku', 'x5u', 'jwk', 'x5c', 'crit'];
 const SKEW_SECONDS = 60;
+// Why: RFC 7515 section 4.1.9 reads a typ with no slash as application/ and compares media types without case.
+const MEDIA_PREFIX = 'application/';
 // Why: RFC 7518 section 3.4 fixes an ES256 signature as R and S of 32 bytes each.
 const ES256_SIGNATURE_BYTES = 64;
 
 export interface Jws {
   readonly alg: string;
   readonly kid: string;
+  readonly typ: string | null;
   readonly payload: JsonObject;
   readonly signingInput: string;
   readonly signature: Buffer;
+}
+
+// Does:  Writes a typ value as the media type it names, so two spellings of one type compare equal.
+export function mediaType(typ: string): string {
+  // Why: Unicode case mapping would fold a non-ASCII letter such as U+212A onto an ASCII one; media types are ASCII.
+  const lower = typ.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+  return lower.includes('/') ? lower : `${MEDIA_PREFIX}${lower}`;
 }
 
 // Does:  Splits and decodes a token whose header names a string alg, a non-empty kid and no refused member; else null.
@@ -32,11 +42,18 @@ export function readJws(token: string): Jws | null {
   if (header === null || payload === null || REFUSED_MEMBERS.some((name) => Object.hasOwn(header, name))) {
     return null;
   }
-  const { alg, kid } = header;
+  const { alg, kid, typ } = header;
   if (typeof alg !== 'string' || typeof kid !== 'string' || kid === '') {
     return null;
   }
-  return { alg, kid, payload, signingInput: `${head}.${body}`, signature: Buffer.from(signature, 'base64url') };
+  return {
+    alg,
+    kid,
+    typ: typeof typ === 'string' ? mediaType(typ) : null,
+    payload,
+    signingInput: `${head}.${body}`,
+    signature: Buffer.from(signature, 'base64url'),
+  };
 }
 
 // Does:  Checks the signature with the key the kid selected, which must be of the algorithm the header names.

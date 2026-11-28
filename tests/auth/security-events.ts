@@ -72,11 +72,11 @@ const allowed: Record<string, readonly string[]> = {
   'auth.store.failed': ['auth.operation', 'auth.cause', 'auth.code'],
 };
 const severities: Record<string, string> = {
-  'auth.signin.succeeded': 'info',
+  'auth.signin.succeeded': 'warn',
   'auth.signin.failed': 'warn',
   'auth.limit.refused': 'warn',
-  'auth.session.revoked': 'info',
-  'auth.credential.changed': 'info',
+  'auth.session.revoked': 'warn',
+  'auth.credential.changed': 'warn',
   'auth.subject.changed': 'warn',
   'auth.callback.failed': 'error',
   'auth.oidc.provider_refused': 'error',
@@ -328,7 +328,7 @@ async function run(kind: Kind): Promise<void> {
     await scenario(
       'establish with a verify that answers true writes one auth.signin.succeeded (handoff)',
       () => auth.sessions.establish({ rawCookies: noCookies, userId: 'u1', verify: () => true }).then((r) => r.kind),
-      [want('auth.signin.succeeded', 'info', { 'auth.user': 'u1', ...via('handoff') })],
+      [want('auth.signin.succeeded', 'warn', { 'auth.user': 'u1', ...via('handoff') })],
     );
     await scenario(
       'a verify that answers false writes one auth.signin.failed, reason rejected',
@@ -362,21 +362,21 @@ async function run(kind: Kind): Promise<void> {
     await scenario(
       'revokeSessions writes one auth.session.revoked, cause revoke_all, and no auth.subject.changed',
       () => auth.subjects.revokeSessions('u9').then((r) => r.kind),
-      [want('auth.session.revoked', 'info', { 'auth.user': 'u9', 'auth.cause': 'revoke_all' })],
+      [want('auth.session.revoked', 'warn', { 'auth.user': 'u9', 'auth.cause': 'revoke_all' })],
     );
     await scenario(
       'disable writes auth.subject.changed (disabled) and auth.session.revoked (disable)',
       () => auth.subjects.disable('u9').then((r) => r.kind),
       [
         want('auth.subject.changed', 'warn', { 'auth.user': 'u9', 'auth.change': 'disabled' }),
-        want('auth.session.revoked', 'info', { 'auth.user': 'u9', 'auth.cause': 'disable' }),
+        want('auth.session.revoked', 'warn', { 'auth.user': 'u9', 'auth.cause': 'disable' }),
       ],
     );
     await scenario('issuing an API key writes one auth.credential.changed, change added, naming the user, api_key and the key id, and no secret', async () => {
       const made = await keys.issue({ userId: 'owner', name: 'k', scopes: ['guard:go', 'capped:go'] });
       return made.kind;
     }, [
-      want('auth.credential.changed', 'info', {
+      want('auth.credential.changed', 'warn', {
         'auth.user': 'owner',
         'auth.credential': 'api_key',
         'auth.change': 'added',
@@ -451,6 +451,43 @@ async function run(kind: Kind): Promise<void> {
       extra.length === 0,
       extra.length === 0 ? 'every field name is in its row' : JSON.stringify(extra[0]?.fields),
     );
+    const defaultLines: string[] = [];
+    const defaultKeys = apiKeys();
+    const defaultAuth = createAuth({
+      store: rig.open(),
+      origin: ORIGIN,
+      session: { idleSeconds: 2, absoluteSeconds: 120, renewSeconds: 1 },
+      policies: [definePolicy('guard', { credentials: ['session', 'api_key'], actions: { go: () => true } })],
+      apiKeys: defaultKeys,
+    });
+    const defaulted = createServer({
+      gate: defaultAuth.gate,
+      publicOrigin: ORIGIN,
+      csrf: { mode: 'strict' },
+      log: {
+        sink: (batch: readonly string[]) => {
+          defaultLines.push(...batch);
+        },
+      },
+    });
+    try {
+      await defaulted.listen({ port: 0 });
+      await defaultAuth.sessions.establish({ rawCookies: noCookies, userId: 'd1', verify: () => true });
+      await defaultAuth.subjects.revokeSessions('d1');
+      await defaultKeys.issue({ userId: 'd2', name: 'kd', scopes: ['guard:go'] });
+      await settleLog(defaultLines);
+      const names = defaultLines
+        .map((line) => (JSON.parse(line) as LogLine).event_name)
+        .filter((name): name is string => typeof name === 'string' && name.startsWith('auth.'));
+      const wantNames = ['auth.signin.succeeded', 'auth.session.revoked', 'auth.credential.changed'];
+      report.check(
+        `${tag} with no log thresholds configured, a sign-in, a session revocation and an API key issue are all written`,
+        wantNames.every((name) => names.includes(name)),
+        `wrote ${names.join(', ') || 'none'}`,
+      );
+    } finally {
+      await defaulted.close();
+    }
   } finally {
     await server.close();
     await rig.dispose();

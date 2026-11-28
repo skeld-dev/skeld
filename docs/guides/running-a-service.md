@@ -25,11 +25,14 @@ Without `trustProxy`, `request.clientAddress` is the socket peer. With trusted p
 | ---------------------- | ---------- | ---------------------------------------------------------------- |
 | `headersTimeout`       | 60,000 ms  | Node receiving request headers                                   |
 | `requestTimeout`       | 300,000 ms | Node receiving the request                                       |
+| `sendTimeoutMs`        | 60,000 ms  | A client that stops reading a response                           |
 | `handlerTimeoutMs`     | 30,000 ms  | Route match through hooks, body read, handler, and response work |
 | `pluginTimeoutMs`      | 10,000 ms  | A plugin's startup work                                          |
 | `closeTimeoutMs`       | 10,000 ms  | HTTP shutdown/draining                                           |
 | `pluginCloseTimeoutMs` | 10,000 ms  | Each registered resource disposer                                |
 | `log.flushTimeoutMs`   | 1,000 ms   | Final log flush                                                  |
+
+`maxConnections` (default 10,000) caps the connections open at once; one more is closed on accept. A proxy in front needs at most its pool, so raise the cap only for a process that many clients reach directly.
 
 These are distinct budgets, not interchangeable names for one deadline. A handler timeout returns HTTP 503 `TIMEOUT`, aborts the request signal, and discards a later result. Pass the signal to downstream work that supports cancellation. It cannot interrupt blocking JavaScript or roll back a completed side effect.
 

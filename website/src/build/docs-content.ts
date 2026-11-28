@@ -29,7 +29,7 @@ function slug(value: string): string {
     .trim()
     .replace(/\s/g, '-');
 }
-function renderCode(text: string, language: string): string {
+export function renderCode(text: string, language: string): string {
   const highlighted = ['ts', 'typescript', 'js', 'javascript', 'json'].includes(language)
     ? renderToString(html`${codeExample(text)}`)
     : escapeHtml(text);
@@ -42,6 +42,7 @@ export function buildDocumentation() {
   const pages: DocPage[] = docDefinitions.map((definition) => {
     const markdown = readFileSync(resolve(repository, definition.source), 'utf8');
     const headings: DocHeading[] = [];
+    const diagrams: string[] = [];
     const counts = new Map<string, number>();
     let title = definition.label;
     let titleId = '';
@@ -76,7 +77,9 @@ export function buildDocumentation() {
       if (language !== 'mermaid') {
         return renderCode(text, language);
       }
-      return definition.url === '/docs/' ? renderModelDiagram(text) : renderDiagram(text, title);
+      const diagram = definition.url === '/docs/' ? renderModelDiagram(text) : renderDiagram(text, title);
+      diagrams.push(diagram);
+      return diagram;
     };
     renderer.table = function (table) {
       return `<div class="docs-table" tabindex="0" role="region" aria-label="Reference table">${Renderer.prototype.table.call(this, table)}</div>`;
@@ -96,7 +99,7 @@ export function buildDocumentation() {
       }),
     );
     search.push({ url: definition.url, title, group: definition.group, text: plain(markdown).replace(/\s+/g, ' ') });
-    return { ...definition, markdownUrl: markdownPath, title, titleId, description, html: content, headings };
+    return { ...definition, markdownUrl: markdownPath, title, titleId, description, html: content, headings, diagrams };
   });
   for (const link of resolver.links) {
     if (link.fragment === '') {

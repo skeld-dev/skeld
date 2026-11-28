@@ -22,37 +22,7 @@ const groups = [
       ['guides/browser-security', 'Connect a browser'],
       ['guides/running-a-service', 'Run a service'],
       ['guides/troubleshooting', 'Troubleshoot'],
-    ],
-  ],
-  [
-    'Add authentication',
-    [
-      ['guides/auth', 'Add authentication'],
-      ['guides/auth-obligations', "The application's obligations"],
-      ['reference/auth', 'Auth behavior reference'],
-    ],
-  ],
-  [
-    'Publish OpenAPI',
-    [
-      ['guides/openapi', 'Publish an OpenAPI document'],
-      ['reference/openapi', 'OpenAPI behavior reference'],
-    ],
-  ],
-  [
-    'Store data',
-    [
-      ['guides/data', 'Store data in PostgreSQL or SQLite'],
-      ['reference/data', 'Data behavior reference'],
-    ],
-  ],
-  [
-    'Understand the model',
-    [
-      ['concepts/request-lifecycle', 'Request lifecycle'],
       ['reference/core', 'Core behavior reference'],
-      ['concepts/security-boundaries', 'Security boundaries'],
-      ['concepts/threat-model', 'Threat model'],
     ],
   ],
   [
@@ -63,6 +33,36 @@ const groups = [
       ['logging/events', 'Events'],
       ['logging/errors', 'Error disclosure'],
       ['logging/collector', 'Collector ingestion'],
+    ],
+  ],
+  [
+    'Authentication',
+    [
+      ['guides/auth', 'Add authentication'],
+      ['guides/auth-obligations', "The application's obligations"],
+      ['reference/auth', 'Auth behavior reference'],
+    ],
+  ],
+  [
+    'OpenAPI',
+    [
+      ['guides/openapi', 'Publish an OpenAPI document'],
+      ['reference/openapi', 'OpenAPI behavior reference'],
+    ],
+  ],
+  [
+    'Data',
+    [
+      ['guides/data', 'Store data in PostgreSQL or SQLite'],
+      ['reference/data', 'Data behavior reference'],
+    ],
+  ],
+  [
+    'Concepts',
+    [
+      ['concepts/request-lifecycle', 'Request lifecycle'],
+      ['concepts/security-boundaries', 'Security boundaries'],
+      ['concepts/threat-model', 'Threat model'],
     ],
   ],
   [
@@ -108,16 +108,14 @@ const groups = [
 ] as const;
 
 export const docDefinitions: DocDefinition[] = groups.flatMap(([group, entries]) =>
-  entries.map(([path, label]) => ({
-    source: `docs/${path}.md`,
-    url: `/docs/${path.replace(/README$/, '').replace(/\/$/, '')}${path === 'README' ? '' : '/'}`,
-    label,
-    group,
-    ...(path.startsWith('api/core/') ||
-    path.startsWith('api/auth/') ||
-    path.startsWith('api/openapi/') ||
-    path.startsWith('api/data/')
-      ? { parent: '/docs/api/' }
-      : {}),
-  })),
+  entries.map(([path, label]) => {
+    const module = /^api\/(\w+)\//.exec(path)?.[1];
+    return {
+      source: `docs/${path}.md`,
+      url: `/docs/${path.replace(/README$/, '').replace(/\/$/, '')}${path === 'README' ? '' : '/'}`,
+      label,
+      group,
+      ...(module === undefined ? {} : { parent: '/docs/api/', branch: `@skeld/${module}` }),
+    };
+  }),
 );

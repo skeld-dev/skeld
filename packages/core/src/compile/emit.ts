@@ -1,9 +1,13 @@
-// Does:  Emits the JavaScript source of the validation check for a schema.
+// Does:  Emits the JavaScript source of the validation check for a schema, with the request-only text test on demand.
 // Holds: Every declared key and value enters the source through JSON.stringify or String; none is spliced in raw.
 
 import { isModelSchema } from '../schema/node.ts';
 import type { ArraySchema, ObjectSchema, RecordSchema, Schema, UnionSchema } from '../schema/types.ts';
 import { above, below, exactKeys, fresh, type Names, objectTest, optionalInner, scalarTerms, test } from './terms.ts';
+
+interface Emit extends Names {
+  readonly wellFormed: boolean;
+}
 
 function emitProperty(
   key: string,
@@ -11,7 +15,7 @@ function emitProperty(
   value: string,
   fail: string,
   present: string | null,
-  names: Names,
+  names: Emit,
 ): string {
   const quoted = JSON.stringify(key);
   const item = fresh('v', names);
@@ -27,7 +31,7 @@ function emitProperty(
   return inherited ? `if (Object.hasOwn(${value}, ${quoted})) {\n${read}}\n` : read;
 }
 
-function emitObject(node: ObjectSchema, value: string, fail: string, names: Names): string {
+function emitObject(node: ObjectSchema, value: string, fail: string, names: Emit): string {
   const entries = Object.entries(node.properties);
   const required = entries.filter(([, property]) => optionalInner(property) === null).length;
   const closed = node.open === undefined;
@@ -49,7 +53,7 @@ function emitObject(node: ObjectSchema, value: string, fail: string, names: Name
   return code + exactKeys(value, Object.keys(node.properties), declared, fewer, fail, names);
 }
 
-function emitArray(node: ArraySchema, value: string, fail: string, names: Names): string {
+function emitArray(node: ArraySchema, value: string, fail: string, names: Emit): string {
   const index = fresh('i', names);
   const item = fresh('v', names);
   const length = `${value}.length`;
@@ -58,7 +62,7 @@ function emitArray(node: ArraySchema, value: string, fail: string, names: Names)
   return `${head}for (let ${index} = 0; ${index} < ${length}; ${index}++) {\nconst ${item} = ${value}[${index}];\n${body}}\n`;
 }
 
-function emitRecord(node: RecordSchema, value: string, fail: string, names: Names): string {
+function emitRecord(node: RecordSchema, value: string, fail: string, names: Emit): string {
   const count = fresh('n', names);
   const key = fresh('k', names);
   const item = fresh('v', names);
@@ -70,7 +74,7 @@ function emitRecord(node: RecordSchema, value: string, fail: string, names: Name
 }
 
 // Does:  Emits one labelled block per member: a member that fails breaks to the next, and the last one fails the check.
-function emitUnion(node: UnionSchema, value: string, fail: string, names: Names): string {
+function emitUnion(node: UnionSchema, value: string, fail: string, names: Emit): string {
   const last = node.members.at(-1);
   if (last === undefined) {
     return `${fail}\n`;
@@ -87,7 +91,7 @@ function emitUnion(node: UnionSchema, value: string, fail: string, names: Names)
   return `${code}${emitNode(last, value, fail, names)}}\n`;
 }
 
-function emitNode(node: Schema, value: string, fail: string, names: Names): string {
+function emitNode(node: Schema, value: string, fail: string, names: Emit): string {
   // Why: A node this model did not make can never pass, so its check fails closed.
   if (!isModelSchema(node)) {
     return `${fail}\n`;
@@ -99,7 +103,13 @@ function emitNode(node: Schema, value: string, fail: string, names: Names): stri
     case 'boolean':
     case 'null':
     case 'literal':
-      return test(scalarTerms(node, value), fail);
+      // Why: A lone surrogate is valid JSON but not Unicode text; a store after the handler refuses or alters it.
+      return test(
+        node.kind === 'string' && names.wellFormed
+          ? [...scalarTerms(node, value), `!${value}.isWellFormed()`]
+          : scalarTerms(node, value),
+        fail,
+      );
     case 'object':
       return emitObject(node, value, fail, names);
     case 'array':
@@ -114,7 +124,7 @@ function emitNode(node: Schema, value: string, fail: string, names: Names): stri
   }
 }
 
-// Does:  Returns the source of a function expression that takes one value and answers true or false.
-export function emitCheck(schema: Schema): string {
-  return `function check(v0) {\n${emitNode(schema, 'v0', 'return false;', { next: 0 })}return true;\n}`;
+// Does:  Returns the source of a function that answers true or false; wellFormed also refuses ill-formed text.
+export function emitCheck(schema: Schema, wellFormed: boolean): string {
+  return `function check(v0) {\n${emitNode(schema, 'v0', 'return false;', { next: 0, wellFormed })}return true;\n}`;
 }

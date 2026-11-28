@@ -216,7 +216,7 @@ export async function callback(attached: Attached, request: Request): Promise<Re
   }
   const provider = providerOf(attached.policy, request.params.provider);
   const flow: Flow = { attached, provider, request };
-  const state = digestOf(request.query.state);
+  const state = digestOf(expose(request.query.state));
   const binding = digestOf(request.rawCookies.get(provider.cookieName));
   if (state === null || binding === null) {
     return fail(flow, 'attempt_invalid');

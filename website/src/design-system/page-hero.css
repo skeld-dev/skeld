@@ -1,0 +1,53 @@
+/* Does: Lays out the hero shared by the section pages: a label, a two-line headline, a lead and an optional picture. */
+/* Holds: Each headline line stays on one line at every width, and the picture drops below the copy on narrow screens. */
+
+.page-hero {
+  padding-block: 152px 56px;
+}
+.page-hero.has-picture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(440px, 39vw, 560px);
+  align-items: start;
+  gap: clamp(32px, 4vw, 72px);
+}
+/* Why: The headline's size follows its column, so each of its two lines stays on one line at every width. */
+.page-hero-copy {
+  container-type: inline-size;
+}
+.page-hero h1 {
+  margin-bottom: 32px;
+  font-size: clamp(24px, 7.8cqi, 60px);
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  line-height: 1.1;
+}
+.page-hero-line {
+  display: block;
+  white-space: nowrap;
+}
+.page-hero .page-hero-lead {
+  max-width: 660px;
+  margin-bottom: 0;
+}
+.page-hero-lead p + p {
+  margin-top: 12px;
+  color: var(--color-quiet);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.page-hero-lead a {
+  color: var(--color-ice);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 1120px) {
+  .page-hero.has-picture {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+}
+@media (max-width: 760px) {
+  .page-hero {
+    padding-block: 128px 40px;
+  }
+}

@@ -1,5 +1,5 @@
 // Does:  Explains why a value fails its schema, as a capped list of issues with their paths.
-// Holds: It never records more than the cap, and under a sensitive node it reports one issue at that node only.
+// Holds: It never exceeds the cap, reports one issue at a secret or personal node only and never quotes a personal key.
 
 import { compileCheck, declaredProperties, isObjectValue, lowerBound, readDeclared, upperBound } from './check.ts';
 import {
@@ -7,6 +7,7 @@ import {
   isNotAllowed,
   isNotValid,
   isRequired,
+  notWellFormed,
   mustEqual,
   noAllowedForm,
   numericRange,
@@ -15,7 +16,7 @@ import {
   wrongType,
 } from './messages.ts';
 import { isModelSchema, type ModelSchema } from './node.ts';
-import { reached } from './sensitivity.ts';
+import { hiding, keyText, reached } from './sensitivity.ts';
 import type {
   ArraySchema,
   IntegerSchema,
@@ -32,6 +33,7 @@ interface Walk {
   readonly issues: Issue[];
   readonly cap: number;
   readonly path: (string | number)[];
+  readonly wellFormed: boolean;
 }
 
 function isFull(walk: Walk): boolean {
@@ -63,6 +65,9 @@ function explainString(walk: Walk, schema: StringSchema, value: unknown): void {
   }
   if (!(value.length >= least)) {
     report(walk, stringLength('least', schema.minLength ?? least));
+  }
+  if (walk.wellFormed && !value.isWellFormed()) {
+    report(walk, notWellFormed);
   }
 }
 
@@ -161,6 +166,7 @@ function explainRecord(walk: Walk, schema: RecordSchema, value: unknown): void {
   const start = walk.issues.length;
   let over = Number.isNaN(most);
   let visited = 0;
+  const mark = hiding(schema.key.sensitivity);
   // biome-ignore lint/suspicious/noForIn: M8 counts and checks the keys a for...in visits, in one walk (ADR-027)
   for (const key in value) {
     visited += 1;
@@ -172,7 +178,7 @@ function explainRecord(walk: Walk, schema: RecordSchema, value: unknown): void {
       }
       continue;
     }
-    walk.path.push(key);
+    walk.path.push(keyText(mark, key, visited));
     explainValue(walk, schema.key, key);
     explainValue(walk, schema.value, value[key]);
     walk.path.pop();
@@ -191,7 +197,12 @@ function explainUnion(walk: Walk, schema: UnionSchema, value: unknown): void {
   const depth = walk.path.length;
   let chosen: readonly Issue[] | null = null;
   for (const member of schema.members) {
-    const trial: Walk = { issues: [], cap: walk.cap - walk.issues.length, path: walk.path };
+    const trial: Walk = {
+      issues: [],
+      cap: walk.cap - walk.issues.length,
+      path: walk.path,
+      wellFormed: walk.wellFormed,
+    };
     explainValue(trial, member, value);
     const rootMismatch = trial.issues.some((issue) => issue.path.length === depth);
     if (!rootMismatch && (chosen === null || trial.issues.length < chosen.length)) {
@@ -244,7 +255,7 @@ function explainKind(walk: Walk, schema: ModelSchema, value: unknown): void {
 
 // Does:  Reports one issue at a secret or personal node and never descends into what the client sent there.
 function explainClassified(walk: Walk, schema: ModelSchema, value: unknown): void {
-  const trial: Walk = { issues: [], cap: 1, path: walk.path };
+  const trial: Walk = { issues: [], cap: 1, path: walk.path, wellFormed: walk.wellFormed };
   explainKind(trial, schema, value);
   const first = trial.issues[0];
   report(walk, first !== undefined && first.path.length === walk.path.length ? first.message : isNotValid);
@@ -255,19 +266,117 @@ function explainValue(walk: Walk, schema: Schema, value: unknown): void {
     report(walk, isNotAllowed);
     return;
   }
-  // Why: Only a subtree the check refuses is explained; one that passes is skipped whole.
-  if (isFull(walk) || compileCheck(schema)(value)) {
+  if (isFull(walk)) {
     return;
   }
-  if ('sensitivity' in schema && schema.sensitivity !== undefined) {
+  // Why: Only a subtree the check refuses is explained; one that passes is searched for ill-formed text alone.
+  if (compileCheck(schema)(value)) {
+    if (walk.wellFormed) {
+      explainText(walk, schema, value);
+    }
+    return;
+  }
+  if ('sensitivity' in schema && hiding(schema.sensitivity) !== undefined) {
     explainClassified(walk, schema, value);
     return;
   }
   explainKind(walk, schema, value);
 }
 
-export function explain(schema: Schema, value: unknown, cap: number): readonly Issue[] {
-  const walk: Walk = { issues: [], cap, path: [] };
+// Does:  Whether any string or key in a value is not well-formed, read as plain data.
+function holdsIllFormed(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return !value.isWellFormed();
+  }
+  if (Array.isArray(value)) {
+    return value.some(holdsIllFormed);
+  }
+  return (
+    isObjectValue(value) && Object.entries(value).some(([key, item]) => !key.isWellFormed() || holdsIllFormed(item))
+  );
+}
+
+function textAt(walk: Walk, segment: string | number, schema: Schema, value: unknown): void {
+  walk.path.push(segment);
+  explainText(walk, schema, value);
+  walk.path.pop();
+}
+
+function textObject(walk: Walk, schema: ObjectSchema, value: unknown): void {
+  if (!isObjectValue(value)) {
+    return;
+  }
+  for (const property of declaredProperties(schema)) {
+    const item = readDeclared(value, property);
+    if (item !== undefined) {
+      textAt(walk, property.key, property.schema, item);
+    }
+  }
+}
+
+function textRecord(walk: Walk, schema: RecordSchema, value: unknown): void {
+  if (!isObjectValue(value)) {
+    return;
+  }
+  const mark = hiding(schema.key.sensitivity);
+  for (const [index, [key, item]] of Object.entries(value).entries()) {
+    walk.path.push(keyText(mark, key, index + 1));
+    explainText(walk, schema.key, key);
+    explainText(walk, schema.value, item);
+    walk.path.pop();
+  }
+}
+
+// Does:  Reports each ill-formed string or record key in a value its closure check accepts, by the schema's walk.
+// Holds: Under a secret or personal node, or a union carrying one, it reports one issue at that node and stops.
+function explainText(walk: Walk, schema: Schema, value: unknown): void {
+  if (isFull(walk) || !isModelSchema(schema)) {
+    return;
+  }
+  const hidden =
+    schema.kind === 'union' ? reached(schema) : 'sensitivity' in schema ? hiding(schema.sensitivity) : undefined;
+  if (hidden !== undefined) {
+    if (holdsIllFormed(value)) {
+      report(walk, notWellFormed);
+    }
+    return;
+  }
+  switch (schema.kind) {
+    case 'string':
+      if (typeof value === 'string' && !value.isWellFormed()) {
+        report(walk, notWellFormed);
+      }
+      return;
+    case 'object':
+      textObject(walk, schema, value);
+      return;
+    case 'array':
+      for (const [index, item] of (Array.isArray(value) ? value : []).entries()) {
+        textAt(walk, index, schema.items, item);
+      }
+      return;
+    case 'record':
+      textRecord(walk, schema, value);
+      return;
+    case 'union': {
+      const member = schema.members.find((candidate) => compileCheck(candidate)(value));
+      if (member !== undefined) {
+        explainText(walk, member, value);
+      }
+      return;
+    }
+    case 'optional':
+    case 'exposed':
+      explainText(walk, schema.inner, value);
+      return;
+    default:
+      return;
+  }
+}
+
+// Does:  Lists why a value fails its schema; wellFormed, as request validation runs it, also names ill-formed text.
+export function explain(schema: Schema, value: unknown, cap: number, wellFormed = false): readonly Issue[] {
+  const walk: Walk = { issues: [], cap, path: [], wellFormed };
   explainValue(walk, schema, value);
   return walk.issues;
 }

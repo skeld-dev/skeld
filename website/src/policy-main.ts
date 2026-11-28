@@ -3,7 +3,7 @@
 
 import { configure, disposeTree, render } from '@lightstart/light/html';
 import { effect } from '@lightstart/light/signals';
-import { mountNavigation } from './components/site-header.ts';
+import { mountNavigation } from './components/site-menu.ts';
 import { privacyPage } from './pages/privacy/page.ts';
 import { termsPage } from './pages/terms/page.ts';
 

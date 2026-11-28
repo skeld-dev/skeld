@@ -98,6 +98,23 @@ jobs:
           appendFileSync(process.env.GITHUB_OUTPUT, `publish=${any}\n`);
           NODE
           git merge-base --is-ancestor HEAD origin/main
+      # Why: The release reruns no test, so it publishes only while main's active rules require a pull request and Checks.
+      - name: Refuse unless main requires a pull request and Checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          gh api --paginate --method GET "repos/$RELEASE_REPOSITORY/rules/branches/main" -f per_page=100 \
+            --jq '.[] | .type, (select(.type == "required_status_checks") | .parameters.required_status_checks[] | "check:" + .context)' \
+            > main-rules.txt
+          if ! grep -qx 'pull_request' main-rules.txt; then
+            echo 'The rules active on main must require a pull request (ruleset "Protect main").' >&2
+            exit 1
+          fi
+          if ! grep -qx 'check:Checks' main-rules.txt; then
+            echo 'The rules active on main must require the Checks status (ruleset "Protect main").' >&2
+            exit 1
+          fi
 
   package:
     name: Build verified packages
@@ -132,7 +149,10 @@ jobs:
             echo 'Resolve or explicitly triage every open CodeQL alert before publication.' >&2
             exit 1
           fi
-      - run: pnpm install --frozen-lockfile
+      # Why: Only the root's TypeScript and the four packages build what is published; no dependency's script may touch it.
+      - run: >-
+          pnpm --filter skeld --filter @skeld/core --filter @skeld/auth --filter @skeld/openapi --filter @skeld/data
+          install --frozen-lockfile --ignore-scripts
       - run: pnpm exec tsc -b packages/core packages/auth packages/openapi packages/data
       - name: Pack and verify the exact release artifacts
         env:

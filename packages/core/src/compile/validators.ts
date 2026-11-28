@@ -30,7 +30,7 @@ const checks = new WeakMap<Schema, Check>();
 function collectIssues(schema: Schema, value: unknown): readonly Issue[] {
   const span = start('req.validate.errors');
   try {
-    const issues = explain(schema, value, MAX_DETAILS);
+    const issues = explain(schema, value, MAX_DETAILS, true);
     limit('limit.raw_errors', issues.length, MAX_DETAILS);
     return issues;
   } finally {
@@ -55,7 +55,7 @@ function checkOf(schema: Schema): Check {
   if (cached !== undefined) {
     return cached;
   }
-  const check = generateCheck(schema);
+  const check = generateCheck(schema, true);
   checks.set(schema, check);
   return check;
 }

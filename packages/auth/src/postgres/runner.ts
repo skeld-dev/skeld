@@ -1,4 +1,4 @@
-// Does:  Runs one store unit on a client of the application's pool: a bounded wait, auth's own transaction, a deadline.
+// Does:  Runs one store unit on a client of the application's pool: a bounded wait, a durable transaction, a deadline.
 // Holds: A client returns to the pool only after a confirmed COMMIT, ROLLBACK or clean read; any other end destroys it.
 
 import { count, end, limit, start } from '#diag';
@@ -9,11 +9,15 @@ import type { PgClient, PgPool } from './types.ts';
 // Why: Every operation ends at 5,000 ms, the pool wait included.
 const DEADLINE_MS = 5_000;
 const MAX_WAITERS = 1_000;
+// Why: A commit under off can lose a revocation at a crash; local waits for the local flush and no standby.
+const RAISE_SYNCHRONOUS_COMMIT =
+  "SELECT pg_catalog.set_config('synchronous_commit', 'local', true) " +
+  "WHERE pg_catalog.current_setting('synchronous_commit') OPERATOR(pg_catalog.=) 'off'";
 // Why: Transaction-local settings end with the transaction, so a released client carries none of them.
 const BEGIN =
   'BEGIN ISOLATION LEVEL READ COMMITTED; ' +
   "SET LOCAL lock_timeout = '3s'; SET LOCAL statement_timeout = '4s'; " +
-  "SET LOCAL idle_in_transaction_session_timeout = '5s'";
+  `SET LOCAL idle_in_transaction_session_timeout = '5s'; ${RAISE_SYNCHRONOUS_COMMIT}`;
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 
 interface QueryResult {

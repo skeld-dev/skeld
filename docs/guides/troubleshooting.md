@@ -4,15 +4,16 @@ Start with the stage that failed: startup, request admission, application respon
 
 ## The server does not start
 
-| Symptom                   | Check                                                 | Correction                                                                                  |
-| ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `UNBOUNDED_FIELD`         | The route, part, and field named by `BootError`       | Add the appropriate upper bound, or make a deliberate `unbounded` exception                 |
-| `INVALID_BOUND`           | Minimums, maximums, and count values                  | Use valid non-negative integer counts and a minimum no greater than its maximum             |
-| `SECRET_IN_RESPONSE`      | The complete response schema, including nested fields | Remove the secret from the response, or explicitly expose it only where the API requires it |
-| `NESTED_TOO_DEEP`         | Body and response schema nesting                      | Reduce nesting within the 64-level JSON limit                                               |
-| `INVALID_OPTION`          | The option named by the error                         | Fix its value; strict cross-site mode needs `publicOrigin`, for example                     |
-| `CODEGEN_UNAVAILABLE`     | Node flags and runtime restrictions                   | Run the server where its startup code generation is permitted                               |
-| Package root import fails | Imports such as `from '@skeld/core'`                  | Import the needed subpath, such as `@skeld/core/server`                                     |
+| Symptom                   | Check                                                 | Correction                                                                                                                    |
+| ------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `UNBOUNDED_FIELD`         | The route, part, and field named by `BootError`       | Add the appropriate upper bound, or make a deliberate `unbounded` exception                                                   |
+| `INVALID_BOUND`           | Minimums, maximums, and count values                  | Use valid non-negative integer counts and a minimum no greater than its maximum                                               |
+| `SECRET_IN_RESPONSE`      | The complete response schema, including nested fields | Remove the secret from the response, or explicitly expose it only where the API requires it                                   |
+| `NESTED_TOO_DEEP`         | Body and response schema nesting                      | Reduce nesting within the 64-level JSON limit                                                                                 |
+| `UNCLASSIFIED_FIELD`      | The route, part, and string named by `BootError`      | State `sensitivity: 'secret'`, `'personal'` or `'public'` on it, or mark a container above it; only with `requireSensitivity` |
+| `INVALID_OPTION`          | The option named by the error                         | Fix its value; strict cross-site mode needs `publicOrigin`, for example                                                       |
+| `CODEGEN_UNAVAILABLE`     | Node flags and runtime restrictions                   | Run the server where its startup code generation is permitted                                                                 |
+| Package root import fails | Imports such as `from '@skeld/core'`                  | Import the needed subpath, such as `@skeld/core/server`                                                                       |
 
 An error from a schema builder can occur before `listen()`. A plugin can also fail during startup and trigger rollback. Preserve the original error and inspect any cleanup failure attached to it.
 

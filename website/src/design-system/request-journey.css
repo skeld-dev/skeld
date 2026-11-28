@@ -356,7 +356,7 @@
   min-height: 40px;
 }
 .journey-payload {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-outline);
 }
 .payload-field {
   display: flex;
@@ -408,7 +408,7 @@
 }
 .journey-limit {
   padding: 16px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-outline);
   background: var(--color-control);
 }
 .limit-label,
@@ -473,7 +473,7 @@
   align-self: stretch;
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-outline);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -484,7 +484,6 @@
   background: var(--color-control);
 }
 .projection-output {
-  border-color: var(--color-outline);
   background: var(--color-control-hover);
 }
 .journey-projection code {
@@ -583,9 +582,9 @@
   color: var(--color-string);
 }
 .journey-log-record b {
-  color: var(--color-ice);
+  color: var(--color-on-ice);
   font-weight: 400;
-  background: var(--color-active);
+  background: var(--color-ice);
   padding: 3px;
 }
 .journey-log-seal {
@@ -643,8 +642,7 @@
 }
 .journey-caption {
   display: flex;
-  justify-content: space-between;
-  gap: 20px;
+  justify-content: flex-end;
   margin-top: 14px;
   color: var(--color-quiet);
   font: 9px / 1.8 var(--font-mono);
@@ -906,7 +904,6 @@ html:not([data-enhanced]) .journey-log[data-reached] .journey-log-pending {
   .journey-caption {
     font-size: 8px;
     flex-direction: column;
-    gap: 5px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

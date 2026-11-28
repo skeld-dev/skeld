@@ -114,7 +114,7 @@ export const oidcRoutes: {
         }, undefined>;
         readonly responses: {
             200: import("@skeld/core/schema").ObjectSchema<{
-                url: import("@skeld/core/schema").StringSchema<string>;
+                url: import("@skeld/core/schema").ExposedSchema<string>;
             }, undefined>;
             429: import("@skeld/core/schema").ObjectSchema<{
                 status: import("@skeld/core/schema").IntegerSchema<number>;
@@ -138,7 +138,7 @@ export const oidcRoutes: {
             provider: import("@skeld/core/schema").StringSchema<string>;
         }, undefined>;
         readonly query: import("@skeld/core/schema").ObjectSchema<{
-            state: import("@skeld/core/schema").StringSchema<string>;
+            state: import("@skeld/core/schema").StringSchema<import("@skeld/core/secret").Secret<string>>;
             code: import("@skeld/core/schema").OptionalSchema<import("@skeld/core/schema").StringSchema<import("@skeld/core/secret").Secret<string>>>;
             iss: import("@skeld/core/schema").OptionalSchema<import("@skeld/core/schema").StringSchema<string>>;
             error: import("@skeld/core/schema").OptionalSchema<import("@skeld/core/schema").StringSchema<string>>;
@@ -174,7 +174,7 @@ The type of `sessionRoutes`.
 export type SessionRoutes = typeof sessionRoutes;
 ```
 
-Source: `packages/auth/src/routes/routes.ts:77`
+Source: `packages/auth/src/routes/routes.ts:85`
 
 ## OidcRoutes
 
@@ -184,4 +184,4 @@ The type of `oidcRoutes`.
 export type OidcRoutes = typeof oidcRoutes;
 ```
 
-Source: `packages/auth/src/routes/routes.ts:80`
+Source: `packages/auth/src/routes/routes.ts:88`

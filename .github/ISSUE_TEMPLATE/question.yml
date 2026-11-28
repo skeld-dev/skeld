@@ -1,0 +1,16 @@
+name: Question
+description: How to do something with skeld, or what a behaviour means.
+labels: [ question ]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you are trying to do, and where you got stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you have read or tried
+      description: The documentation page, the code or the error you have so far.

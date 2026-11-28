@@ -1,4 +1,4 @@
-// Does:  Validates params, query, headers, cookies and body against the route's compiled validators.
+// Does:  Validates params, query, headers, cookies and body against the route's validators and registers what passed.
 // Holds: The handler receives only values that passed; a 400 carries at most 100 failure details.
 
 import { end, event, limit, next, start } from '#diag';
@@ -6,6 +6,7 @@ import { HttpError } from '../contract/http-error.ts';
 import type { ErrorDetail } from '../contract/types.ts';
 import { parseQuery } from '../request/query.ts';
 import type { PartValidator } from '../compile/types.ts';
+import { registerParts } from '../log/classified.ts';
 import { cookieEntriesOf } from './cookies.ts';
 import type { Exchange } from './exchange.ts';
 
@@ -62,7 +63,9 @@ export function validateRequest(exchange: Exchange, body: unknown): ValidatedPar
   const validBody = check(validators.body, body, failures);
   end(bodyPart);
   if (!failures.failed) {
-    return { params, query, headers, cookies, body: validBody };
+    const parts = { params, query, headers, cookies, body: validBody };
+    registerParts(exchange.route.partSchemas, parts);
+    return parts;
   }
   const { details } = failures;
   limit('limit.validation_details', details.length, DETAILS_CAP);

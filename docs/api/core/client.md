@@ -13,7 +13,25 @@ export type CallInput<R extends RouteDefinition> = (R extends { readonly params:
   (R extends { readonly body: infer S extends Schema } ? { readonly body: Wire<S> } : unknown);
 ```
 
-Source: `packages/core/src/client/types.ts:449`
+Source: `packages/core/src/client/types.ts:465`
+
+## CallOptions
+
+The options of one call, given after its input.
+
+```ts
+export interface CallOptions {
+  readonly signal?: AbortSignal;
+  readonly timeoutMs?: number | false;
+}
+```
+
+| Field       | Summary                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------- |
+| `signal`    | Ends the call: its request and body read are aborted and it rejects with the signal's reason.  |
+| `timeoutMs` | This call's time limit in milliseconds, replacing the client's `timeoutMs`; `false` sets none. |
+
+Source: `packages/core/src/client/types.ts:34`
 
 ## CallResult
 
@@ -43,7 +61,7 @@ export type CallResult<R extends RouteDefinition> =
 | `headers` | The response headers.                                                                          |
 | `body`    | The response body; for a status the contract does not declare, unchecked JSON, text or `null`. |
 
-Source: `packages/core/src/client/types.ts:460`
+Source: `packages/core/src/client/types.ts:476`
 
 ## Client
 
@@ -53,7 +71,7 @@ A typed client: one `RouteCall` per route name of the contract.
 export type Client<C extends ContractRoutes> = { readonly [K in keyof C]: RouteCall<C[K]> };
 ```
 
-Source: `packages/core/src/client/types.ts:490`
+Source: `packages/core/src/client/types.ts:506`
 
 ## ClientCredential
 
@@ -79,7 +97,7 @@ export type ClientCredential =
 | `token`     | Gives the bearer token; called once for each call that sends it.                          |
 | `csrfToken` | Gives the CSRF token, or `null` for none; called once for each unsafe call that sends it. |
 
-Source: `packages/core/src/client/types.ts:32`
+Source: `packages/core/src/client/types.ts:48`
 
 ## ClientOptions
 
@@ -91,6 +109,7 @@ export interface ClientOptions {
   readonly fetch?: typeof globalThis.fetch;
   readonly maxResponseBytes?: number;
   readonly credential?: ClientCredential;
+  readonly timeoutMs?: number | false;
 }
 ```
 
@@ -100,6 +119,7 @@ export interface ClientOptions {
 | `fetch`            | The function that sends each request (default `globalThis.fetch`).                                                       |
 | `maxResponseBytes` | The most decoded bytes a call reads from any response body, replacing the limit derived per status.                      |
 | `credential`       | The one credential the client sends to routes whose access is not `'public'`, only to `baseUrl`'s origin (default none). |
+| `timeoutMs`        | The most milliseconds a call takes, from sending the request to its checked body; `false` sets none (default 30,000).    |
 
 Source: `packages/core/src/client/types.ts:8`
 
@@ -511,13 +531,13 @@ export type FetchStatus =
   | 599;
 ```
 
-Source: `packages/core/src/client/types.ts:46`
+Source: `packages/core/src/client/types.ts:62`
 
 ## RouteCall
 
 The function a client gives for one route.
 
-It resolves for every status from 200 to 599; it rejects with HttpError `NETWORK`, `INVALID_RESPONSE` or `RESPONSE_TOO_LARGE`.
+It resolves for every status from 200 to 599; it rejects with HttpError `NETWORK`, `TIMEOUT`, `INVALID_RESPONSE` or `RESPONSE_TOO_LARGE`.
 
 ```ts
 export type RouteCall<R extends RouteDefinition> = R extends
@@ -525,17 +545,17 @@ export type RouteCall<R extends RouteDefinition> = R extends
   | { readonly query: Schema }
   | { readonly headers: Schema }
   | { readonly body: Schema }
-  ? (input: CallInput<R>) => Promise<CallResult<R>>
-  : (input?: Empty) => Promise<CallResult<R>>;
+  ? (input: CallInput<R>, options?: CallOptions) => Promise<CallResult<R>>
+  : (input?: Empty, options?: CallOptions) => Promise<CallResult<R>>;
 ```
 
-Source: `packages/core/src/client/types.ts:481`
+Source: `packages/core/src/client/types.ts:497`
 
 ## createClient
 
 Creates a typed client with one call per route of a contract.
 
-A call never follows a redirect and rejects with HttpError `NETWORK`, `INVALID_RESPONSE`, `RESPONSE_TOO_LARGE`, `REDIRECT_NOT_SUPPORTED` or `CREDENTIAL_UNAVAILABLE`; throws `TypeError` for a bad option or a schema nested past 64.
+A call never follows a redirect and rejects with HttpError `NETWORK`, `TIMEOUT` (30 s by default), `INVALID_RESPONSE`, `RESPONSE_TOO_LARGE`, `REDIRECT_NOT_SUPPORTED` or `CREDENTIAL_UNAVAILABLE`; throws `TypeError` for a bad option or a schema nested past 64.
 
 ```ts
 export function createClient<const C extends ContractRoutes>(contract: C, options: ClientOptions): Client<C>;
@@ -547,4 +567,4 @@ createClient(defineContract({ health: { method: 'GET', path: '/health', response
 });
 ```
 
-Source: `packages/core/src/client/client.ts:382`
+Source: `packages/core/src/client/client.ts:460`

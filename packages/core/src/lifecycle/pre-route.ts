@@ -17,6 +17,8 @@ import { writeErrorBody } from './wire.ts';
 
 const FRAMING_MESSAGES = {
   'duplicate-host': 'Request has more than one Host header',
+  'duplicate-authorization': 'Request has more than one Authorization header',
+  'duplicate-content-type': 'Request has more than one Content-Type header',
   'transfer-encoding': 'Transfer-Encoding must be chunked',
 } as const;
 

@@ -1,5 +1,5 @@
-// Does:  Introduces skeld with an illustrated schema-to-log classification example.
-// Holds: Copy and the complete example remain readable without motion or JavaScript.
+// Does:  Introduces skeld with its headline and a summary of what one contract governs.
+// Holds: Copy and the summary remain readable without motion or JavaScript.
 
 import { html } from '@lightstart/light/html/core';
 
@@ -21,8 +21,8 @@ export function hero() {
             <span class="hero-title-line hero-title-accent">Under contract.</span>
           </h1>
           <p class="hero-description">
-            Define data limits and sensitive fields in your schema.
-            skeld applies them to requests, responses and schema-aware logs.
+            Declare each route's data limits, sensitive fields and who may call it.
+            skeld enforces them on requests, responses and logs.
           </p>
           <div class="hero-actions">
             <a class="button button-large primary" href="#contract">
@@ -35,26 +35,15 @@ export function hero() {
             </a>
           </div>
         </div>
-        <figure class="hero-example" aria-labelledby="hero-example-title">
-          <figcaption id="hero-example-title">
-            <span>From schema to log</span>
-            <span class="hero-example-label">Example</span>
-          </figcaption>
-          <div class="hero-schema">
-            <span class="hero-code-label">Contract</span>
-            <pre><code>apiKey: t.string({
-  maxLength: <span class="hero-code-number">128</span>,
-  <span class="hero-classification">sensitivity: <span class="hero-code-value">'secret'</span></span>
-})</code></pre>
-          </div>
-          <div class="hero-transfer">
-            <span class="hero-transfer-line" aria-hidden="true"></span>
-            <span>Schema-aware logging</span>
-          </div>
-          <div class="hero-log">
-            <svg aria-hidden="true"><use href="#check"></use></svg>
-            <code>apiKey: <span class="hero-redacted">'[secret]'</span></code>
-          </div>
+        <figure class="hero-summary" aria-labelledby="hero-summary-title">
+          <figcaption id="hero-summary-title">One contract</figcaption>
+          <dl>
+            <div><dt>Access</dt><dd>Decided before your handler</dd></div>
+            <div><dt>Requests</dt><dd>Checked before your handler</dd></div>
+            <div><dt>Responses</dt><dd>Only declared fields leave</dd></div>
+            <div><dt>Logs</dt><dd>Secret fields masked</dd></div>
+            <div><dt>Client</dt><dd>Replies checked against the contract</dd></div>
+          </dl>
         </figure>
       </div>
       <div class="hero-bottom">

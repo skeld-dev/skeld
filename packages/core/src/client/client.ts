@@ -15,11 +15,12 @@ import { isRequired } from '../schema/messages.ts';
 import { toPointer } from '../schema/pointer.ts';
 import type { Check, Finish, Schema } from '../schema/types.ts';
 import { type ReadBody, readResponseBody } from './response.ts';
-import type { Client, ClientCredential, ClientOptions } from './types.ts';
+import type { CallOptions, Client, ClientCredential, ClientOptions } from './types.ts';
 import { type CallValues, createUrlBuilder } from './url.ts';
 
 export type {
   CallInput,
+  CallOptions,
   CallResult,
   Client,
   ClientCredential,
@@ -64,8 +65,15 @@ const CREDENTIAL_HEADERS = ['authorization', CSRF_TOKEN_HEADER] as const;
 // Why: The Fetch standard's redirect statuses (https://fetch.spec.whatwg.org/#redirect-status); 304 is not one.
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
 
+// Why: Node's timers take a 32-bit signed delay and fire after 1 ms for anything larger (TimeoutOverflowWarning).
+const MAX_TIMER_MS = 2_147_483_647;
+// Why: The server's default handlerTimeoutMs, so a call waits as long as a default server lets a handler run.
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+type Call = (input?: CallParts, options?: CallOptions) => Promise<ReceivedResult>;
+
 interface RuntimeClient {
-  readonly [name: string]: (input?: CallParts) => Promise<ReceivedResult>;
+  readonly [name: string]: Call;
 }
 
 // Does:  Returns the base as origin and path with no trailing slash; anything but a clean http(s) URL is refused.
@@ -91,6 +99,22 @@ function parseMaxResponseBytes(value: number | undefined): number | null {
   }
   if (!(Number.isSafeInteger(value) && value > 0)) {
     throw new TypeError(`createClient: maxResponseBytes must be a positive integer, got ${String(value)}`);
+  }
+  return value;
+}
+
+// Does:  Returns a time limit in milliseconds, or null for none; undefined keeps the fallback.
+function parseTimeout(source: string, value: number | false | undefined, fallback: number | null): number | null {
+  if (value === undefined) {
+    return fallback;
+  }
+  if (value === false) {
+    return null;
+  }
+  if (!(Number.isSafeInteger(value) && value > 0 && value <= MAX_TIMER_MS)) {
+    throw new TypeError(
+      `${source}: timeoutMs must be false or a positive integer up to ${MAX_TIMER_MS}, got ${String(value)}`,
+    );
   }
   return value;
 }
@@ -180,6 +204,36 @@ async function credentialHeader(
     throw credentialUnavailable();
   }
   return [CSRF_TOKEN_HEADER, token];
+}
+
+// Does:  Returns the rejection of a call that its caller's signal or its time limit ended, or null when neither did.
+function abortedError(caller: AbortSignal | undefined, deadline: AbortSignal | null): unknown {
+  if (caller?.aborted === true) {
+    return caller.reason;
+  }
+  if (deadline?.aborted === true) {
+    event('client.error', 'TIMEOUT');
+    return new HttpError(null, 'TIMEOUT', 'The call did not finish within its time limit');
+  }
+  return null;
+}
+
+// Does:  Returns the one signal fetch is given: the caller's, the time limit's, both joined, or none.
+function joinSignals(caller: AbortSignal | undefined, deadline: AbortSignal | null): AbortSignal | undefined {
+  if (deadline === null) {
+    return caller;
+  }
+  // Why: AbortSignal.any aborts as soon as any of its signals does (WHATWG DOM; Node 20.3 and later).
+  return caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
+}
+
+// Does:  Builds the rejection of a fetch or body read that failed: the abort that caused it, else NETWORK.
+function callFailure(target: string, cause: unknown, aborted: unknown): unknown {
+  if (aborted !== null) {
+    return aborted;
+  }
+  event('client.error', 'NETWORK');
+  return new HttpError(null, 'NETWORK', `${target} failed: ${failureText(cause)}`, { cause });
 }
 
 function failureText(error: unknown): string {
@@ -277,6 +331,59 @@ async function redirectError(target: string, response: Response): Promise<HttpEr
   return new HttpError(null, 'REDIRECT_NOT_SUPPORTED', message);
 }
 
+// Does:  Refuses a redirect, else reads the body within its status's byte limit and checks it against its schema.
+async function receive(
+  response: Response,
+  target: string,
+  limits: ResponseLimits,
+  validators: ReadonlyMap<number, ResponseValidator>,
+  caller: AbortSignal | undefined,
+  deadline: AbortSignal | null,
+): Promise<ReceivedResult> {
+  if (response.type === 'opaqueredirect' || REDIRECT_STATUSES.has(response.status)) {
+    throw await redirectError(target, response);
+  }
+  const limit = limits.byStatus.get(response.status) ?? limits.fallback;
+  const read = await readResponseBody(response, limit);
+  switch (read.kind) {
+    case 'read-failed':
+      throw callFailure(target, read.cause, abortedError(caller, deadline));
+    case 'too-large':
+      event('client.error', 'RESPONSE_TOO_LARGE');
+      throw new HttpError(
+        null,
+        'RESPONSE_TOO_LARGE',
+        `${target} answered ${response.status} with a body over the limit of ${limit} bytes`,
+      );
+    case 'too-deep':
+      event('client.error', 'INVALID_RESPONSE');
+      throw new HttpError(
+        null,
+        'INVALID_RESPONSE',
+        `${target} answered ${response.status} with a body nested deeper than ${MAX_JSON_DEPTH}`,
+      );
+    default:
+      break;
+  }
+  const validator = validators.get(response.status);
+  if (validator !== undefined) {
+    const body = validateResponse(validator, target, response.status, read);
+    return { status: response.status, headers: response.headers, body };
+  }
+  // Why: An undeclared status has no schema; only a body that claims to be JSON and is not is refused.
+  if (read.kind === 'invalid-json') {
+    event('client.error', 'INVALID_RESPONSE');
+    throw new HttpError(
+      null,
+      'INVALID_RESPONSE',
+      `${target} answered ${response.status} with a body that is not valid JSON`,
+      { cause: read.cause },
+    );
+  }
+  return { status: response.status, headers: response.headers, body: read.body };
+}
+
+// Holds: The call's timer is cleared when the call settles, however it settles.
 function createCall(
   name: string,
   route: RouteDefinition,
@@ -284,7 +391,8 @@ function createCall(
   fetch: typeof globalThis.fetch,
   maxResponseBytes: number | null,
   credential: ClientCredential | null,
-): (input?: CallParts) => Promise<ReceivedResult> {
+  timeoutMs: number | null,
+): Call {
   checkDepth(name, route);
   if (credential !== null) {
     checkCredentialHeaders(name, route);
@@ -297,9 +405,12 @@ function createCall(
   const buildUrl = createUrlBuilder(base, name, route.path);
   const validators = compileResponseValidators(route);
   const limits = responseLimits(route, maxResponseBytes);
-  return async (input) => {
+  return async (input, options) => {
     const call = track('client.call', name);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      const limitMs = parseTimeout(`client.${name}`, options?.timeoutMs, timeoutMs);
+      const caller = options?.signal;
       const url = buildUrl(input?.params, input?.query);
       // Why: Concrete parameters and queries may hold secrets; diagnostics use only the declared route.
       const target = `${route.method} ${url.origin}${route.path}`;
@@ -308,12 +419,20 @@ function createCall(
       if (header !== null) {
         headers.set(header[0], header[1]);
       }
+      let deadline: AbortController | null = null;
+      if (limitMs !== null) {
+        const controller = new AbortController();
+        timer = setTimeout(() => controller.abort(), limitMs);
+        deadline = controller;
+      }
+      const signal = joinSignals(caller, deadline?.signal ?? null);
       // Why: A followed redirect would be read against this route's responses and re-send a 307 or 308 body elsewhere.
       const init: RequestInit = {
         method: route.method,
         headers,
         redirect: 'manual',
         ...(credentials === undefined ? {} : { credentials }),
+        ...(signal === undefined ? {} : { signal }),
         ...(route.body === undefined ? {} : { body: JSON.stringify(input?.body) }),
       };
       let response: Response;
@@ -322,53 +441,12 @@ function createCall(
         response = await fetch(url, init);
       } catch (cause) {
         end(wait);
-        event('client.error', 'NETWORK');
-        throw new HttpError(null, 'NETWORK', `${target} failed: ${failureText(cause)}`, { cause });
+        throw callFailure(target, cause, abortedError(caller, deadline?.signal ?? null));
       }
       end(wait);
-      if (response.type === 'opaqueredirect' || REDIRECT_STATUSES.has(response.status)) {
-        throw await redirectError(target, response);
-      }
-      const limit = limits.byStatus.get(response.status) ?? limits.fallback;
-      const read = await readResponseBody(response, limit);
-      switch (read.kind) {
-        case 'read-failed':
-          event('client.error', 'NETWORK');
-          throw new HttpError(null, 'NETWORK', `${target} failed: ${failureText(read.cause)}`, { cause: read.cause });
-        case 'too-large':
-          event('client.error', 'RESPONSE_TOO_LARGE');
-          throw new HttpError(
-            null,
-            'RESPONSE_TOO_LARGE',
-            `${target} answered ${response.status} with a body over the limit of ${limit} bytes`,
-          );
-        case 'too-deep':
-          event('client.error', 'INVALID_RESPONSE');
-          throw new HttpError(
-            null,
-            'INVALID_RESPONSE',
-            `${target} answered ${response.status} with a body nested deeper than ${MAX_JSON_DEPTH}`,
-          );
-        default:
-          break;
-      }
-      const validator = validators.get(response.status);
-      if (validator !== undefined) {
-        const body = validateResponse(validator, target, response.status, read);
-        return { status: response.status, headers: response.headers, body };
-      }
-      // Why: An undeclared status has no schema; only a body that claims to be JSON and is not is refused.
-      if (read.kind === 'invalid-json') {
-        event('client.error', 'INVALID_RESPONSE');
-        throw new HttpError(
-          null,
-          'INVALID_RESPONSE',
-          `${target} answered ${response.status} with a body that is not valid JSON`,
-          { cause: read.cause },
-        );
-      }
-      return { status: response.status, headers: response.headers, body: read.body };
+      return await receive(response, target, limits, validators, caller, deadline?.signal ?? null);
     } finally {
+      clearTimeout(timer);
       end(call);
     }
   };
@@ -376,7 +454,7 @@ function createCall(
 
 /**
  * Creates a typed client with one call per route of a contract.
- * A call never follows a redirect and rejects with HttpError `NETWORK`, `INVALID_RESPONSE`, `RESPONSE_TOO_LARGE`, `REDIRECT_NOT_SUPPORTED` or `CREDENTIAL_UNAVAILABLE`; throws `TypeError` for a bad option or a schema nested past 64.
+ * A call never follows a redirect and rejects with HttpError `NETWORK`, `TIMEOUT` (30 s by default), `INVALID_RESPONSE`, `RESPONSE_TOO_LARGE`, `REDIRECT_NOT_SUPPORTED` or `CREDENTIAL_UNAVAILABLE`; throws `TypeError` for a bad option or a schema nested past 64.
  * @example createClient(defineContract({ health: { method: 'GET', path: '/health', responses: { 204: null } } }), { baseUrl: 'http://127.0.0.1:3000' })
  */
 export function createClient<const C extends ContractRoutes>(contract: C, options: ClientOptions): Client<C>;
@@ -389,10 +467,11 @@ export function createClient<const C extends ContractRoutes>(
   const fetch = options.fetch ?? globalThis.fetch;
   const maxResponseBytes = parseMaxResponseBytes(options.maxResponseBytes);
   const credential = parseCredential(options.credential);
+  const timeoutMs = parseTimeout('createClient', options.timeoutMs, DEFAULT_TIMEOUT_MS);
   return Object.fromEntries(
     Object.entries(contract).map(([name, route]) => [
       name,
-      createCall(name, route, base, fetch, maxResponseBytes, credential),
+      createCall(name, route, base, fetch, maxResponseBytes, credential, timeoutMs),
     ]),
   );
 }

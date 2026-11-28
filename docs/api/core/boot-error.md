@@ -4,7 +4,7 @@
 
 Why a service could not boot.
 
-The schema codes `UNBOUNDED_FIELD`, `INVALID_BOUND`, `SECRET_IN_RESPONSE` and `NESTED_TOO_DEEP` come from `listen` and name the route, part and JSON pointer.
+The schema codes `UNBOUNDED_FIELD`, `INVALID_BOUND`, `SECRET_IN_RESPONSE`, `NESTED_TOO_DEEP` and `UNCLASSIFIED_FIELD` come from `listen` and name the route, part and JSON pointer.
 
 ```ts
 export type BootErrorCode =
@@ -22,6 +22,7 @@ export type BootErrorCode =
   | 'INVALID_BOUND'
   | 'SECRET_IN_RESPONSE'
   | 'NESTED_TOO_DEEP'
+  | 'UNCLASSIFIED_FIELD'
   | 'CODEGEN_UNAVAILABLE'
   | 'ACCESS_WITHOUT_GATE'
   | 'ACCESS_UNDECLARED'
@@ -55,4 +56,4 @@ export class BootError extends Error {
 }
 ```
 
-Source: `packages/core/src/server/boot-error.ts:37`
+Source: `packages/core/src/server/boot-error.ts:38`

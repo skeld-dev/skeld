@@ -1,11 +1,11 @@
 // Does:  Generates the corpus of random schemas and values that the differential proofs run on.
 // Holds: Generation is seeded, so a run can be repeated exactly.
 
-import type { Schema, Sensitivity } from '@skeld/core/schema';
+import type { ContainerSensitivity, Schema } from '@skeld/core/schema';
 import * as t from '@skeld/core/schema';
 import type { Json } from './diverse-fixture.ts';
 
-type Sens = Sensitivity | null;
+type Sens = ContainerSensitivity | null;
 type Path = readonly (string | number)[];
 type Rng = () => number;
 type Literal = string | number | boolean;
@@ -210,7 +210,7 @@ function isObjectJson(value: Json): value is { readonly [key: string]: Json } {
 }
 
 function sensitivity(rng: Rng, probability: number): Sens {
-  return chance(rng, probability) ? choose<Sensitivity>(rng, ['secret', 'personal']) : null;
+  return chance(rng, probability) ? choose<ContainerSensitivity>(rng, ['secret', 'personal']) : null;
 }
 
 function distinctKeys(rng: Rng, count: number): readonly string[] {
@@ -369,7 +369,7 @@ function genSpec(rng: Rng, depth: number): Spec {
   return exposedSpec(rng);
 }
 
-function sensOption(sens: Sens): { readonly sensitivity?: Sensitivity } {
+function sensOption(sens: Sens): { readonly sensitivity?: ContainerSensitivity } {
   return sens === null ? {} : { sensitivity: sens };
 }
 

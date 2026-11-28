@@ -44,8 +44,13 @@ function describe(info: RouteInfo): string {
   return `${info.name} (${info.method} ${info.path})`;
 }
 
-function refuseSchemaFindings(info: RouteInfo, plugin: string | null, definition: RouteDefinition): void {
-  const found = checkRouteSchemas(definition);
+function refuseSchemaFindings(
+  info: RouteInfo,
+  plugin: string | null,
+  definition: RouteDefinition,
+  classes: boolean,
+): void {
+  const found = checkRouteSchemas(definition, classes);
   if (found === null) {
     return;
   }
@@ -133,7 +138,7 @@ function toRouteRuntime(
   const schemaChecks = start('boot.schema_checks', info.name);
   mark();
   try {
-    refuseSchemaFindings(info, plugin, definition);
+    refuseSchemaFindings(info, plugin, definition, options.requireSensitivity);
   } finally {
     end(schemaChecks);
   }

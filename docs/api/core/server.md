@@ -130,7 +130,7 @@ export type AuthorHeaderName<N extends string> = N extends unknown
   : never;
 ```
 
-Source: `packages/core/src/server/types.ts:177`
+Source: `packages/core/src/server/types.ts:195`
 
 ## CompletedContext
 
@@ -160,7 +160,7 @@ export interface CompletedContext {
 | `log`           | The request's logger, shared with its handler and its other hooks; each record carries `requestId`.   |
 | `requestId`     | The request's local id, a version 4 UUID, also sent as the `x-request-id` response header.            |
 
-Source: `packages/core/src/server/types.ts:421`
+Source: `packages/core/src/server/types.ts:439`
 
 ## CorsHeaderName
 
@@ -176,7 +176,7 @@ export type CorsHeaderName =
   | 'access-control-max-age';
 ```
 
-Source: `packages/core/src/server/types.ts:154`
+Source: `packages/core/src/server/types.ts:172`
 
 ## CorsPolicy
 
@@ -204,7 +204,7 @@ createServer({ cors: { origins: ['https://app.example'], credentials: true } });
 | `exposedHeaders` | Response header names a granted page may read beyond the CORS-safelisted ones (default none).                    |
 | `maxAgeSeconds`  | How long a browser may cache a preflight answer, in whole seconds from 0 to 86,400 (default 600).                |
 
-Source: `packages/core/src/server/types.ts:98`
+Source: `packages/core/src/server/types.ts:113`
 
 ## CsrfPolicy
 
@@ -226,7 +226,7 @@ createServer({ publicOrigin: 'https://api.example', csrf: { mode: 'strict' } });
 | `mode`           | `baseline` passes a request with neither `Origin` nor `Sec-Fetch-Site`; `strict` refuses it (default `baseline`).      |
 | `trustedOrigins` | Other origins whose pages may send unsafe requests, besides `publicOrigin`; CORS origins are not added (default none). |
 
-Source: `packages/core/src/server/types.ts:115`
+Source: `packages/core/src/server/types.ts:130`
 
 ## ErrorContext
 
@@ -258,7 +258,7 @@ export interface ErrorContext {
 | `log`           | The request's logger, shared with its handler and its other hooks; each record carries `requestId`.   |
 | `requestId`     | The request's local id, a version 4 UUID, also sent as the `x-request-id` response header.            |
 
-Source: `packages/core/src/server/types.ts:441`
+Source: `packages/core/src/server/types.ts:459`
 
 ## ErrorHandler
 
@@ -270,7 +270,7 @@ The nearest scope's handler runs first and a value it throws goes to the parent'
 export type ErrorHandler = (error: unknown, context: ErrorContext) => HttpError | Promise<HttpError>;
 ```
 
-Source: `packages/core/src/server/types.ts:492`
+Source: `packages/core/src/server/types.ts:510`
 
 ## GatedHandler
 
@@ -284,7 +284,7 @@ export type GatedHandler<C extends ContractRoutes, K extends keyof C, A extends 
 ) => RouteReply<C[K]> | Promise<RouteReply<C[K]>>;
 ```
 
-Source: `packages/core/src/server/types.ts:286`
+Source: `packages/core/src/server/types.ts:304`
 
 ## GatedHandlers
 
@@ -296,7 +296,7 @@ export type GatedHandlers<C extends ContractRoutes, A extends AccessTypes> = {
 };
 ```
 
-Source: `packages/core/src/server/types.ts:291`
+Source: `packages/core/src/server/types.ts:309`
 
 ## GatedRequest
 
@@ -314,7 +314,7 @@ export interface GatedRequest<R extends RouteDefinition, A extends AccessTypes> 
 | `principal` | The admitted principal: `undefined` on a `'public'` route, `null` on an `'optional'` one without a credential.    |
 | `grant`     | The grant of the route's policy action: `undefined` unless the route names a policy, `never` for an unknown name. |
 
-Source: `packages/core/src/server/types.ts:275`
+Source: `packages/core/src/server/types.ts:293`
 
 ## Handler
 
@@ -328,7 +328,7 @@ export type Handler<C extends ContractRoutes, K extends keyof C> = (
 ) => RouteReply<C[K]> | Promise<RouteReply<C[K]>>;
 ```
 
-Source: `packages/core/src/server/types.ts:257`
+Source: `packages/core/src/server/types.ts:275`
 
 ## Handlers
 
@@ -338,7 +338,7 @@ One handler per route name of a contract.
 export type Handlers<C extends ContractRoutes> = { readonly [K in keyof C]: Handler<C, K> };
 ```
 
-Source: `packages/core/src/server/types.ts:262`
+Source: `packages/core/src/server/types.ts:280`
 
 ## HookName
 
@@ -348,7 +348,7 @@ The hook names `addHook` accepts.
 export type HookName = 'onRequest' | 'preHandler' | 'onSend' | 'onResponse' | 'onError';
 ```
 
-Source: `packages/core/src/server/types.ts:495`
+Source: `packages/core/src/server/types.ts:513`
 
 ## ListeningAddress
 
@@ -368,7 +368,7 @@ export interface ListeningAddress {
 | `port` | The bound port.                                                           |
 | `url`  | The base URL, as in `http://127.0.0.1:3000`; an IPv6 host is in brackets. |
 
-Source: `packages/core/src/server/types.ts:574`
+Source: `packages/core/src/server/types.ts:592`
 
 ## ListenOptions
 
@@ -386,7 +386,7 @@ export interface ListenOptions {
 | `port` | The TCP port, from 0 to 65535; 0 picks a free one.                     |
 | `host` | The address to bind; an empty string is refused (default `127.0.0.1`). |
 
-Source: `packages/core/src/server/types.ts:563`
+Source: `packages/core/src/server/types.ts:581`
 
 ## OnErrorHook
 
@@ -398,7 +398,7 @@ It cannot change the reply; a throw is logged as `skeld.hook.error`.
 export type OnErrorHook = (context: ErrorContext, error: unknown) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:486`
+Source: `packages/core/src/server/types.ts:504`
 
 ## OnRequestHook
 
@@ -410,7 +410,7 @@ A hook run after routing and before the body is read.
 export type OnRequestHook = (context: RequestContext) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:466`
+Source: `packages/core/src/server/types.ts:484`
 
 ## OnResponseHook
 
@@ -422,7 +422,7 @@ A throw is logged as `skeld.hook.error` and changes nothing; it does not run aft
 export type OnResponseHook = (context: CompletedContext) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:481`
+Source: `packages/core/src/server/types.ts:499`
 
 ## OnSendHook
 
@@ -434,7 +434,7 @@ Its return value is ignored; a throw goes to the error path.
 export type OnSendHook = (context: ResponseContext, payload: string) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:476`
+Source: `packages/core/src/server/types.ts:494`
 
 ## OutgoingHeaders
 
@@ -448,7 +448,7 @@ export type OutgoingHeaders = { readonly [name: string]: string | number | reado
 };
 ```
 
-Source: `packages/core/src/server/types.ts:191`
+Source: `packages/core/src/server/types.ts:209`
 
 ## PartKey
 
@@ -462,7 +462,7 @@ export type PartKey<R extends RouteDefinition, P extends RequestPart> = R extend
   : never;
 ```
 
-Source: `packages/core/src/server/types.ts:196`
+Source: `packages/core/src/server/types.ts:214`
 
 ## Plugin
 
@@ -472,7 +472,7 @@ A function that declares routes, hooks and plugins on the child scope it is give
 export type Plugin<A extends AccessTypes = NoAccess> = (scope: Scope<A>) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:554`
+Source: `packages/core/src/server/types.ts:572`
 
 ## PreHandlerHook
 
@@ -484,7 +484,7 @@ It never runs for a refused request; `context.send` replies and skips the handle
 export type PreHandlerHook = (context: ValidatedContext) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:471`
+Source: `packages/core/src/server/types.ts:489`
 
 ## RawCookies
 
@@ -502,7 +502,7 @@ export interface RawCookies {
 | `get`    | Returns the value of a cookie sent exactly once; a name sent twice or never gives `undefined`. |
 | `getAll` | Returns every value sent under the name, in the order received; empty when it was not sent.    |
 
-Source: `packages/core/src/server/types.ts:146`
+Source: `packages/core/src/server/types.ts:164`
 
 ## RawHeaders
 
@@ -514,7 +514,7 @@ export interface RawHeaders {
 }
 ```
 
-Source: `packages/core/src/server/types.ts:141`
+Source: `packages/core/src/server/types.ts:159`
 
 ## RawReply
 
@@ -534,7 +534,7 @@ export interface RawReply {
 | `headers` | Headers to set on the reply; a reserved name of `OutgoingHeaders` makes `send` throw `Error` before anything is set. |
 | `payload` | The body, written as given; without it the reply has no body.                                                        |
 
-Source: `packages/core/src/server/types.ts:330`
+Source: `packages/core/src/server/types.ts:348`
 
 ## RegisterOptions
 
@@ -550,7 +550,7 @@ export interface RegisterOptions {
 | ------ | ------------------------------------------------------------------------------------------------------ |
 | `name` | The plugin's name in boot errors (default the function's name, or `plugin #<n>` for an anonymous one). |
 
-Source: `packages/core/src/server/types.ts:557`
+Source: `packages/core/src/server/types.ts:575`
 
 ## ReservedHeaderName
 
@@ -571,7 +571,7 @@ export type ReservedHeaderName =
   | CorsHeaderName;
 ```
 
-Source: `packages/core/src/server/types.ts:163`
+Source: `packages/core/src/server/types.ts:181`
 
 ## RequestContext
 
@@ -609,7 +609,7 @@ export interface RequestContext {
 | `setCookie`     | Sets a cookie on the response, replacing a pending one of the same name, path and domain.             |
 | `send`          | Replies at once; later hooks and the handler do not run.                                              |
 
-Source: `packages/core/src/server/types.ts:340`
+Source: `packages/core/src/server/types.ts:358`
 
 ## ResponseContext
 
@@ -647,7 +647,7 @@ export interface ResponseContext {
 | `setHeader`     | Sets a header on the response.                                                                        |
 | `setCookie`     | Sets a cookie on the response, replacing a pending one of the same name, path and domain.             |
 
-Source: `packages/core/src/server/types.ts:387`
+Source: `packages/core/src/server/types.ts:405`
 
 ## RouteReply
 
@@ -676,7 +676,7 @@ export type RouteReply<R extends RouteDefinition> = {
 }[keyof R['responses']];
 ```
 
-Source: `packages/core/src/server/types.ts:234`
+Source: `packages/core/src/server/types.ts:252`
 
 ## RouteRequest
 
@@ -714,7 +714,7 @@ export interface RouteRequest<R extends RouteDefinition> {
 | `requestId`     | The request's local id, a version 4 UUID, also sent as the `x-request-id` response header.                  |
 | `classified`    | Pairs a request part, or one declared key of it, with the route's own schema for that part, for a log call. |
 
-Source: `packages/core/src/server/types.ts:203`
+Source: `packages/core/src/server/types.ts:221`
 
 ## RoutesOptions
 
@@ -740,7 +740,7 @@ export interface RoutesOptions<C extends ContractRoutes> {
 | `csrf`            | The cross-site check of these routes, replacing the server's `csrf` whole, never merged.                         |
 | `csrfExempt`      | Route names the cross-site check skips, such as a webhook that proves its sender another way.                    |
 
-Source: `packages/core/src/server/types.ts:296`
+Source: `packages/core/src/server/types.ts:314`
 
 ## Scope
 
@@ -784,7 +784,7 @@ export interface Scope<A extends AccessTypes = NoAccess> {
 | `setErrorHandler` | Sets this scope's error handler.                                                                                         |
 | `register`        | Adds a plugin, which `listen` or a worker's `start` runs in order with a child scope of this one.                        |
 
-Source: `packages/core/src/server/types.ts:501`
+Source: `packages/core/src/server/types.ts:519`
 
 ## Server
 
@@ -804,7 +804,7 @@ export interface Server<A extends AccessTypes = NoAccess> extends Scope<A> {
 | `close`    | Stops accepting connections and resolves once every open one has closed.                          |
 | `logStats` | Returns this server's log counts; never throws, before `listen` and after `close` too.            |
 
-Source: `packages/core/src/server/types.ts:584`
+Source: `packages/core/src/server/types.ts:602`
 
 ## ServerOptions
 
@@ -824,9 +824,12 @@ export interface ServerOptions<A extends AccessTypes = NoAccess> {
   readonly requestTimeout?: number;
   readonly headersTimeout?: number;
   readonly maxHeaderSize?: number;
+  readonly sendTimeoutMs?: number;
+  readonly maxConnections?: number;
   readonly handlerTimeoutMs?: number;
   readonly trustProxy?: readonly string[];
   readonly securityHeaders?: boolean;
+  readonly requireSensitivity?: boolean;
   readonly redirectOrigins?: readonly string[];
   readonly cors?: CorsPolicy | false;
   readonly publicOrigin?: string | readonly string[];
@@ -835,26 +838,29 @@ export interface ServerOptions<A extends AccessTypes = NoAccess> {
 }
 ```
 
-| Field                  | Summary                                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `gate`                 | The server's access control; with it every route must declare `access` (default none: no route may declare it).           |
-| `bodyLimit`            | Largest request body accepted, in bytes; a larger one is refused with 413 (default 1 MiB).                                |
-| `maxParamLength`       | Longest path parameter accepted, in bytes as received; a longer one is refused with 414 (default 100).                    |
-| `pluginTimeoutMs`      | Time each plugin has to settle at `listen`, in milliseconds, at most 2 147 483 647 (default 10 000).                      |
-| `pluginCloseTimeoutMs` | Time each registered disposer has to settle, in ms, at most 2 147 483 647 (default 10 000).                               |
-| `closeTimeoutMs`       | Time `close` waits for open connections before closing them, in ms, at most 2 147 483 647 (default 10 000).               |
-| `keepAliveTimeout`     | Time an idle keep-alive connection stays open, in milliseconds (default 72 000).                                          |
-| `requestTimeout`       | Time allowed to receive a whole request, in milliseconds (default 300 000).                                               |
-| `headersTimeout`       | Time allowed to receive the request headers, in milliseconds; at most `requestTimeout` (default 60 000).                  |
-| `maxHeaderSize`        | Largest request header block accepted, in bytes; a larger one is refused with 431 (default 16 KiB).                       |
-| `handlerTimeoutMs`     | Time from the first asynchronous body or application wait to the response, in ms, at most 2 147 483 647 (default 30 000). |
-| `trustProxy`           | Proxy addresses and CIDR ranges whose `X-Forwarded-For` sets `clientAddress` (default none).                              |
-| `securityHeaders`      | Whether responses carry `nosniff`, a frame ban and `cache-control: no-store` unless set (default true).                   |
-| `redirectOrigins`      | Origins an absolute redirect `Location` may name, each exactly as `new URL(x).origin` writes it (default none).           |
-| `cors`                 | The cross-origin policy of every route, unless a `routes()` group sets its own (default none: no CORS header).            |
-| `publicOrigin`         | The origins the service is reached at, each exactly as `new URL(x).origin` writes it (default none).                      |
-| `csrf`                 | The cross-site check on POST, PUT, PATCH and DELETE, unless a `routes()` group sets its own (default `baseline`).         |
-| `log`                  | The structured log on stdout or a sink; `false` writes no record and calls no sink (default: stdout, no options).         |
+| Field                  | Summary                                                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gate`                 | The server's access control; with it every route must declare `access` (default none: no route may declare it).                                 |
+| `bodyLimit`            | Largest request body accepted, in bytes; a larger one is refused with 413 (default 1 MiB).                                                      |
+| `maxParamLength`       | Longest path parameter accepted, in bytes as received; a longer one is refused with 414 (default 100).                                          |
+| `pluginTimeoutMs`      | Time each plugin has to settle at `listen`, in milliseconds, at most 2 147 483 647 (default 10 000).                                            |
+| `pluginCloseTimeoutMs` | Time each registered disposer has to settle, in ms, at most 2 147 483 647 (default 10 000).                                                     |
+| `closeTimeoutMs`       | Time `close` waits for open connections before closing them, in ms, at most 2 147 483 647 (default 10 000).                                     |
+| `keepAliveTimeout`     | Time an idle keep-alive connection stays open, in milliseconds (default 72 000).                                                                |
+| `requestTimeout`       | Time allowed to receive a whole request, in milliseconds (default 300 000).                                                                     |
+| `headersTimeout`       | Time allowed to receive the request headers, in milliseconds; at most `requestTimeout` (default 60 000).                                        |
+| `maxHeaderSize`        | Largest request header block accepted, in bytes; a larger one is refused with 431 (default 16 KiB).                                             |
+| `sendTimeoutMs`        | Time a response may make no progress while the peer takes none of its bytes, in ms, at most 2 147 483 647 (default 60 000).                     |
+| `maxConnections`       | Most connections open at once; one more is closed on accept, before any byte is read (default 10 000).                                          |
+| `handlerTimeoutMs`     | Time from the first asynchronous body or application wait to the response, in ms, at most 2 147 483 647 (default 30 000).                       |
+| `trustProxy`           | Proxy addresses and CIDR ranges whose `X-Forwarded-For` sets `clientAddress` (default none).                                                    |
+| `securityHeaders`      | Whether responses carry `nosniff`, a frame ban and `cache-control: no-store` unless set (default true).                                         |
+| `requireSensitivity`   | Whether `listen` refuses every `t.string`, record keys included, in a route's parts and responses that states no `sensitivity` (default false). |
+| `redirectOrigins`      | Origins an absolute redirect `Location` may name, each exactly as `new URL(x).origin` writes it (default none).                                 |
+| `cors`                 | The cross-origin policy of every route, unless a `routes()` group sets its own (default none: no CORS header).                                  |
+| `publicOrigin`         | The origins the service is reached at, each exactly as `new URL(x).origin` writes it (default none).                                            |
+| `csrf`                 | The cross-site check on POST, PUT, PATCH and DELETE, unless a `routes()` group sets its own (default `baseline`).                               |
+| `log`                  | The structured log on stdout or a sink; `false` writes no record and calls no sink (default: stdout, no options).                               |
 
 Source: `packages/core/src/server/types.ts:16`
 
@@ -876,7 +882,7 @@ export interface ValidatedContext extends RequestContext {
 | `query`  | The validated query parameters. |
 | `body`   | The validated body.             |
 
-Source: `packages/core/src/server/types.ts:377`
+Source: `packages/core/src/server/types.ts:395`
 
 ## createServer
 

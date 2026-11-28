@@ -1,9 +1,9 @@
-// Does:  Encodes an author's log fields at the call: scalars, markers, classified values and error fields.
-// Holds: Nothing of a value other than a scalar, a registered Classified or an error is inspected or called.
+// Does:  Encodes an author's log fields at the call: scalars, markers, classified values, error fields, whole parts.
+// Holds: Nothing of a value other than a scalar, a registered Classified or part, or an error is inspected or called.
 
 import { isProxy } from 'node:util/types';
 import { Secret } from '../schema/secret.ts';
-import { classifiedPair } from './classified.ts';
+import { classifiedPair, registeredPart } from './classified.ts';
 import { escapeText } from './escape.ts';
 import { readError } from './error-reader.ts';
 import {
@@ -17,7 +17,7 @@ import {
   UNCLASSIFIED_MARKER,
   UNREAD_MARKER,
 } from './limits.ts';
-import { projectClassified } from './project.ts';
+import { projectClassified, projectPart } from './project.ts';
 import type { EncodedFields, ErrorOptions, ErrorPart } from './shapes.ts';
 import type { LogFields } from './types.ts';
 
@@ -121,6 +121,10 @@ function fieldText(fields: object, name: string, options: ErrorOptions, errors: 
 export function encodeFields(fields: LogFields, options: ErrorOptions): EncodedFields {
   if (typeof fields !== 'object' || fields === null || isProxy(fields)) {
     return NO_FIELDS;
+  }
+  const part = registeredPart(fields);
+  if (part !== undefined) {
+    return projectPart(part, fields);
   }
   let names: string[];
   try {

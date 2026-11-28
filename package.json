@@ -18,6 +18,7 @@
     "api-docs": "node tools/api-reference/generate.ts",
     "consumer-check": "node tools/check-consumer-lib.ts",
     "differential": "node --conditions=skeld-source tests/schema/differential.ts",
+    "release-settings": "node tools/check-release-settings.ts",
     "sast": "node tools/sast.ts"
   },
   "devDependencies": {

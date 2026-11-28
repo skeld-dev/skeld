@@ -1,6 +1,7 @@
 // Does:  Translates core schema nodes into OpenAPI schema objects for a request or a response, with diagnostics.
 // Holds: Only listed fields are copied, never a reason string; an unexposed secret in a response throws INVALID_SCHEMA.
 
+import type { Sensitivity } from '@skeld/core/schema';
 import type { Found, Location } from '../diagnostics/diagnostics.ts';
 import { type Budget, visit } from '../limits/limits.ts';
 import { OpenApiError } from '../openapi/openapi-error.ts';
@@ -68,9 +69,9 @@ function ordered(low: number | undefined, high: number | undefined, at: Location
   }
 }
 
-function sensitivityOf(schema: object, at: Location): 'secret' | 'personal' | undefined {
+function sensitivityOf(schema: object, at: Location): Sensitivity | undefined {
   const value: unknown = Reflect.get(schema, 'sensitivity');
-  if (value !== undefined && value !== 'secret' && value !== 'personal') {
+  if (value !== undefined && value !== 'secret' && value !== 'personal' && value !== 'public') {
     refuse(at);
   }
   return value;
@@ -220,7 +221,7 @@ function shape(schema: object, walk: Walk): Draft {
   }
 }
 
-function annotate(draft: Draft, sensitivity: 'secret' | 'personal' | undefined, walk: Walk): OpenApiSchema {
+function annotate(draft: Draft, sensitivity: Sensitivity | undefined, walk: Walk): OpenApiSchema {
   if (sensitivity === undefined) {
     return draft;
   }

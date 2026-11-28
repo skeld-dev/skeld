@@ -32,7 +32,7 @@ Source: `packages/data/src/sql/types.ts:13`
 
 Builds a query; each interpolated value is sent as a parameter and each interpolated `Query` nests with its own.
 
-A refused value (`undefined`, a non-finite number, an invalid `Date`, any other object) fails the query with `INVALID_QUERY` when it runs.
+A refused value (`undefined`, a non-finite number, a string with an unpaired surrogate, an invalid `Date`, any other object) fails the query with `INVALID_QUERY` when it runs.
 
 ```ts
 export function sql(parts: TemplateStringsArray, ...values: readonly (Parameter | Query)[]): Query;

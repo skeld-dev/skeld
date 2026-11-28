@@ -16,9 +16,9 @@ type ChargeOutcome =
 
 const CHARGE_ROW = object({ count: integer(), wait_ms: integer() });
 
-// Why: One value per statement: statement_timestamp() on PostgreSQL, unixepoch('subsec') on SQLite.
+// Why: One value per statement; pg_catalog is named so no schema earlier on search_path supplies the clock.
 const NOW: { readonly [E in Database['engine']]: Query } = {
-  postgres: sql`(extract(epoch from statement_timestamp()) * 1000)::bigint`,
+  postgres: sql`(extract(epoch from pg_catalog.statement_timestamp()) * 1000)::bigint`,
   sqlite: sql`cast(round(unixepoch('subsec') * 1000) as integer)`,
 };
 

@@ -1,69 +1,27 @@
-// Does:  Renders site navigation with a reactive mobile disclosure.
-// Holds: The menu button and visible navigation share the same open state.
+// Does:  Renders the site header: brand, destinations with their drawer, call to action and narrow-screen menu.
+// Holds: Every destination is a plain link, so every page is reachable with no script.
 
 import { html } from '@lightstart/light/html/core';
-import { signal } from '@lightstart/light/signals';
+import { type SitePath, siteMenu, siteNavigation } from './site-drawer.ts';
 
-const menuOpen = signal(false);
-
-function closeMenu() {
-  menuOpen.value = false;
-}
-
-function toggleMenu() {
-  menuOpen.value = !menuOpen.value;
-}
-
-export function siteHeader(current?: 'home' | 'docs' | 'security' | 'explore') {
+export function siteHeader(current?: SitePath) {
   return html`
     <header class="header" id="top" tabindex="-1">
-      <a class="brand" href="/" aria-label="skeld home">
+      <div class="drawer-scrim" aria-hidden="true"></div>
+      <a class="brand" href="/" aria-label="skeld home" aria-current=${current === '/' ? 'page' : 'false'}>
         <img class="brand-mark" src="/assets/skeld-icon.png" alt="" width="1254" height="1254" />
         <span>skeld</span>
       </a>
-      <nav
-        id="navigation"
-        class=${() => (menuOpen.value ? 'navigation is-open' : 'navigation')}
-        @click=${closeMenu}
-        aria-label="Main navigation"
-      >
-        <a href="/" aria-current=${current === 'home' ? 'page' : 'false'}>Home</a>
-        <a href="/docs/" aria-current=${current === 'docs' ? 'page' : 'false'}>Docs</a>
-        <a href="/explore/" aria-current=${current === 'explore' ? 'page' : 'false'}>Explore</a>
-        <a href="/security/" aria-current=${current === 'security' ? 'page' : 'false'}>Security</a>
-      </nav>
+      ${siteNavigation(current)}
       <a class="button header-cta" href="/docs/guides/install/">
         Get started
         <svg aria-hidden="true"><use href="#arrow"></use></svg>
       </a>
-      <button
-        type="button"
-        class="button button-icon menu-toggle"
-        aria-expanded=${() => String(menuOpen.value)}
-        @click=${toggleMenu}
-        aria-controls="navigation"
-        aria-label=${() => (menuOpen.value ? 'Close navigation' : 'Open navigation')}
-      >
+      <button type="button" class="button button-icon menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
         <span></span>
         <span></span>
       </button>
+      ${siteMenu(current)}
     </header>
   `;
-}
-
-export function mountNavigation(root: HTMLElement): () => void {
-  const lifetime = new AbortController();
-  const desktop = matchMedia('(min-width: 761px)');
-  desktop.addEventListener('change', closeMenu, { signal: lifetime.signal });
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key === 'Escape' && menuOpen.value) {
-        closeMenu();
-        root.querySelector<HTMLButtonElement>('.menu-toggle')?.focus();
-      }
-    },
-    { signal: lifetime.signal },
-  );
-  return () => lifetime.abort();
 }

@@ -1,5 +1,5 @@
 // Does:  Defines the builders, the only way to make a schema node.
-// Holds: Every builder refuses a child that is not a node, and optional is accepted only as an object property.
+// Holds: Every builder refuses a child that is not a node and an unknown sensitivity; a container also refuses public.
 
 import { createNode } from './create.ts';
 import { isNode, type RuntimeNode } from './node.ts';
@@ -8,6 +8,7 @@ import type {
   ArrayOptions,
   ArraySchema,
   BooleanSchema,
+  ContainerSensitivity,
   ExposedSchema,
   IntegerSchema,
   LiteralSchema,
@@ -37,6 +38,23 @@ function isEmptyReason(reason: string): boolean {
   return reason.trim() === '';
 }
 
+// Why: The declaration can escape the types, and a misspelt class would leave the field unclassified.
+function classOf(builder: string, sensitivity: unknown): Sensitivity | undefined {
+  if (sensitivity === undefined || sensitivity === 'secret' || sensitivity === 'personal' || sensitivity === 'public') {
+    return sensitivity;
+  }
+  const shown = typeof sensitivity === 'string' ? JSON.stringify(sensitivity) : typeof sensitivity;
+  throw new TypeError(`t.${builder}: sensitivity must be 'secret', 'personal' or 'public', got ${shown}`);
+}
+
+// Why: A container's class covers its children, so a public one would cover a field added later without a class.
+function containerClassOf(builder: string, sensitivity: unknown): Sensitivity | undefined {
+  if (sensitivity === 'public') {
+    throw new TypeError(`t.${builder}: sensitivity 'public' is stated on each field inside, not on the container`);
+  }
+  return classOf(builder, sensitivity);
+}
+
 /**
  * Creates a string schema; lengths count UTF-16 code units.
  * Without `maxLength` or a reason in `unbounded`, `listen` refuses the route (`UNBOUNDED_FIELD`); an empty reason throws `TypeError`.
@@ -54,7 +72,7 @@ export function string(options: StringOptions): RuntimeNode {
     maxLength: options.maxLength,
     minLength: options.minLength,
     unbounded: options.unbounded,
-    sensitivity: options.sensitivity,
+    sensitivity: classOf('string', options.sensitivity),
   });
 }
 
@@ -71,7 +89,7 @@ export function integer(options?: NumberOptions): RuntimeNode {
     kind: 'integer',
     minimum: options?.minimum,
     maximum: options?.maximum,
-    sensitivity: options?.sensitivity,
+    sensitivity: classOf('integer', options?.sensitivity),
   });
 }
 
@@ -88,7 +106,7 @@ export function number(options?: NumberOptions): RuntimeNode {
     kind: 'number',
     minimum: options?.minimum,
     maximum: options?.maximum,
-    sensitivity: options?.sensitivity,
+    sensitivity: classOf('number', options?.sensitivity),
   });
 }
 
@@ -100,7 +118,7 @@ export function boolean<S extends Sensitivity | undefined = undefined>(
   options?: NodeOptions & { readonly sensitivity?: S },
 ): BooleanSchema<Sealed<boolean, S>>;
 export function boolean(options?: NodeOptions): RuntimeNode {
-  return createNode({ kind: 'boolean', sensitivity: options?.sensitivity });
+  return createNode({ kind: 'boolean', sensitivity: classOf('boolean', options?.sensitivity) });
 }
 
 /**
@@ -111,7 +129,7 @@ function nullSchema<S extends Sensitivity | undefined = undefined>(
   options?: NodeOptions & { readonly sensitivity?: S },
 ): NullSchema<Sealed<null, S>>;
 function nullSchema(options?: NodeOptions): RuntimeNode {
-  return createNode({ kind: 'null', sensitivity: options?.sensitivity });
+  return createNode({ kind: 'null', sensitivity: classOf('null', options?.sensitivity) });
 }
 
 /**
@@ -137,7 +155,7 @@ export function literal(value: LiteralValue, options?: unknown): RuntimeNode {
  * With `open`, undeclared keys are accepted and dropped before the handler, and a body loses its derived cap; a property that is not a schema throws `TypeError`.
  * @example t.object({ id: t.string({ maxLength: 36 }), age: t.optional(t.integer()) })
  */
-export function object<P extends Properties, S extends Sensitivity | undefined = undefined>(
+export function object<P extends Properties, S extends ContainerSensitivity | undefined = undefined>(
   properties: P,
   options?: ObjectOptions & { readonly sensitivity?: S },
 ): ObjectSchema<P, S>;
@@ -153,7 +171,12 @@ export function object(properties: Properties, options?: ObjectOptions): Runtime
     }
     captured[key] = child;
   }
-  return createNode({ kind: 'object', properties: captured, open: options?.open, sensitivity: options?.sensitivity });
+  return createNode({
+    kind: 'object',
+    properties: captured,
+    open: options?.open,
+    sensitivity: containerClassOf('object', options?.sensitivity),
+  });
 }
 
 /**
@@ -161,7 +184,7 @@ export function object(properties: Properties, options?: ObjectOptions): Runtime
  * Without `maxItems` or a reason in `unbounded`, `listen` refuses the route (`UNBOUNDED_FIELD`); an `optional` item schema throws `TypeError`.
  * @example t.array(t.string({ maxLength: 32 }), { maxItems: 10 })
  */
-export function array<I extends Schema, S extends Sensitivity | undefined = undefined>(
+export function array<I extends Schema, S extends ContainerSensitivity | undefined = undefined>(
   items: I,
   options: ArrayOptions & { readonly sensitivity?: S },
 ): ArraySchema<I, Sealed<I['~static'][], S>>;
@@ -181,16 +204,16 @@ export function array(items: Schema, options: ArrayOptions): RuntimeNode {
     maxItems: options.maxItems,
     minItems: options.minItems,
     unbounded: options.unbounded,
-    sensitivity: options.sensitivity,
+    sensitivity: containerClassOf('array', options.sensitivity),
   });
 }
 
 /**
  * Creates a schema for an object with arbitrary string keys.
- * The key schema carries no data class (a marked one throws `TypeError`; mark the record); without `maxProperties` or `unbounded`, `listen` refuses the route (`UNBOUNDED_FIELD`).
+ * A `personal` key schema writes each key as `[personal]#n` in logs (`secret` throws `TypeError`); without `maxProperties` or `unbounded`, `listen` refuses the route (`UNBOUNDED_FIELD`).
  * @example t.record(t.string({ maxLength: 16 }), t.integer(), { maxProperties: 50 })
  */
-export function record<V extends Schema, S extends Sensitivity | undefined = undefined>(
+export function record<V extends Schema, S extends ContainerSensitivity | undefined = undefined>(
   key: StringSchema,
   value: V,
   options: RecordOptions & { readonly sensitivity?: S },
@@ -202,8 +225,9 @@ export function record(key: StringSchema, value: Schema, options: RecordOptions)
   if (!isNode(key) || key.kind !== 'string') {
     throw new TypeError('t.record: key must be a string schema');
   }
-  if (key.sensitivity !== undefined) {
-    throw new TypeError('t.record: key cannot carry sensitivity; mark the record');
+  // Why: A secret value is wrapped in a Secret instance, and an object key is always a plain string.
+  if (key.sensitivity === 'secret') {
+    throw new TypeError("t.record: key cannot be 'secret'; mark it 'personal' or mark the record");
   }
   if (!isNode(value)) {
     throw new TypeError('t.record: value is not a schema');
@@ -217,7 +241,7 @@ export function record(key: StringSchema, value: Schema, options: RecordOptions)
     value,
     maxProperties: options.maxProperties,
     unbounded: options.unbounded,
-    sensitivity: options.sensitivity,
+    sensitivity: containerClassOf('record', options.sensitivity),
   });
 }
 
@@ -226,7 +250,7 @@ export function record(key: StringSchema, value: Schema, options: RecordOptions)
  * An empty list or an `optional` member throws `TypeError`.
  * @example t.union([t.literal('card'), t.literal('cash')])
  */
-export function union<const M extends readonly Schema[], S extends Sensitivity | undefined = undefined>(
+export function union<const M extends readonly Schema[], S extends ContainerSensitivity | undefined = undefined>(
   members: M,
   options?: NodeOptions & { readonly sensitivity?: S },
 ): UnionSchema<M, Sealed<M[number]['~static'], S>>;
@@ -245,7 +269,7 @@ export function union(members: readonly Schema[], options?: NodeOptions): Runtim
       );
     }
   }
-  return createNode({ kind: 'union', members: captured, sensitivity: options?.sensitivity });
+  return createNode({ kind: 'union', members: captured, sensitivity: containerClassOf('union', options?.sensitivity) });
 }
 
 /**
@@ -387,6 +411,7 @@ export type {
   ArrayOptions,
   ArraySchema,
   BooleanSchema,
+  ContainerSensitivity,
   ExposedSchema,
   Infer,
   IntegerSchema,

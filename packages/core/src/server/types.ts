@@ -50,6 +50,16 @@ export interface ServerOptions<A extends AccessTypes = NoAccess> {
   /** Largest request header block accepted, in bytes; a larger one is refused with 431 (default 16 KiB). */
   readonly maxHeaderSize?: number;
   /**
+   * Time a response may make no progress while the peer takes none of its bytes, in ms, at most 2 147 483 647 (default 60 000).
+   * The connection closes one to two of it after the peer last took bytes; a handler still working is never cut by it.
+   */
+  readonly sendTimeoutMs?: number;
+  /**
+   * Most connections open at once; one more is closed on accept, before any byte is read (default 10 000).
+   * Each open connection holds a file descriptor and its buffers; a proxy in front needs at most its pool size.
+   */
+  readonly maxConnections?: number;
+  /**
    * Time from the first asynchronous body or application wait to the response, in ms, at most 2 147 483 647 (default 30 000).
    * Past it: 503 `TIMEOUT` and connection closed when the deadline sweep runs; event-loop stalls can delay expiry.
    */
@@ -64,6 +74,11 @@ export interface ServerOptions<A extends AccessTypes = NoAccess> {
    * A header the application set on the response is kept; an error the engine writes always carries all four.
    */
   readonly securityHeaders?: boolean;
+  /**
+   * Whether `listen` refuses every `t.string`, record keys included, in a route's parts and responses that states no `sensitivity` (default false).
+   * A string under a `secret` or `personal` container is covered; a refused one is BootError `UNCLASSIFIED_FIELD`.
+   */
+  readonly requireSensitivity?: boolean;
   /**
    * Origins an absolute redirect `Location` may name, each exactly as `new URL(x).origin` writes it (default none).
    * Local paths are always allowed; `publicOrigin` is not added; a malformed entry is BootError `INVALID_OPTION`.
@@ -129,8 +144,11 @@ export interface ResolvedServerOptions {
   readonly requestTimeout: number;
   readonly headersTimeout: number;
   readonly maxHeaderSize: number;
+  readonly sendTimeoutMs: number;
+  readonly maxConnections: number;
   readonly handlerTimeoutMs: number;
   readonly securityHeaders: boolean;
+  readonly requireSensitivity: boolean;
   readonly redirectOrigins: readonly string[];
   readonly cors: ResolvedCors | null;
   readonly publicOrigin: readonly string[];

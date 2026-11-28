@@ -2,7 +2,7 @@
 
 `@skeld/openapi` generates an OpenAPI 3.1.2 document from a skeld contract, offline. This page lists what `createOpenApi` accepts, what it emits and when it refuses.
 
-Install it with `npm install @skeld/openapi`. It needs Node 26.12 or later (`engines`: `node >=26.12.0`), takes `@skeld/core` `^0.4.5` as a peer dependency and has no other dependency. For a guided introduction, read [Publish an OpenAPI document](../guides/openapi.md). Exact signatures are in the [API reference](../api/README.md#openapi-api).
+Install it with `npm install @skeld/openapi`. It needs Node 26.12 or later (`engines`: `node >=26.12.0`), takes `@skeld/core` `^0.4.6` as a peer dependency and has no other dependency. For a guided introduction, read [Publish an OpenAPI document](../guides/openapi.md). Exact signatures are in the [API reference](../api/README.md#openapi-api).
 
 ## Entry points
 
@@ -85,20 +85,20 @@ Parameters are listed path, query, header, cookie, each by name.
 
 ## Schemas
 
-| Schema                  | Request                                                                                                | Response                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `t.string`              | `type: string`; bounds as `x-skeld-minLengthUtf16` and `x-skeld-maxLengthUtf16`                        | same                                                                   |
-| `t.integer`, `t.number` | `type`, `minimum`, `maximum`                                                                           | same                                                                   |
-| `t.boolean`, `t.null`   | `type: boolean`, `type: null`                                                                          | same                                                                   |
-| `t.literal`             | `const`                                                                                                | same                                                                   |
-| `t.object`              | `properties`, `required` (the non-optional keys), `additionalProperties: false`, or `true` when `open` | `additionalProperties: false` always                                   |
-| `minProperties`         | `minProperties`, or `x-skeld-minDeclaredProperties` on an open object                                  | `minProperties`                                                        |
-| `t.array`               | `items`, `minItems`, `maxItems`                                                                        | same                                                                   |
-| `t.record`              | `type: object`, `propertyNames`, `additionalProperties` (the value schema), `maxProperties`            | same                                                                   |
-| `t.union`               | `anyOf`, members in declaration order                                                                  | same                                                                   |
-| `t.optional`            | Requiredness of its property                                                                           | same                                                                   |
-| `t.exposed`             | The inner schema                                                                                       | The inner schema; secrets below it are allowed                         |
-| `sensitivity`           | `x-sensitivity`; a secret also `writeOnly: true`                                                       | `x-sensitivity`; a secret outside `t.exposed` refuses `INVALID_SCHEMA` |
+| Schema                  | Request                                                                                                                 | Response                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `t.string`              | `type: string`; bounds as `x-skeld-minLengthUtf16` and `x-skeld-maxLengthUtf16`                                         | same                                                                   |
+| `t.integer`, `t.number` | `type`, `minimum`, `maximum`                                                                                            | same                                                                   |
+| `t.boolean`, `t.null`   | `type: boolean`, `type: null`                                                                                           | same                                                                   |
+| `t.literal`             | `const`                                                                                                                 | same                                                                   |
+| `t.object`              | `properties`, `required` (the non-optional keys), `additionalProperties: false`, or `true` when `open`                  | `additionalProperties: false` always                                   |
+| `minProperties`         | `minProperties`, or `x-skeld-minDeclaredProperties` on an open object                                                   | `minProperties`                                                        |
+| `t.array`               | `items`, `minItems`, `maxItems`                                                                                         | same                                                                   |
+| `t.record`              | `type: object`, `propertyNames`, `additionalProperties` (the value schema), `maxProperties`                             | same                                                                   |
+| `t.union`               | `anyOf`, members in declaration order                                                                                   | same                                                                   |
+| `t.optional`            | Requiredness of its property                                                                                            | same                                                                   |
+| `t.exposed`             | The inner schema                                                                                                        | The inner schema; secrets below it are allowed                         |
+| `sensitivity`           | `x-sensitivity` (`secret`, `personal` or `public`; on a record key in `propertyNames`); a secret also `writeOnly: true` | `x-sensitivity`; a secret outside `t.exposed` refuses `INVALID_SCHEMA` |
 
 `open`, `unbounded` and exposure reasons are never written. Bounds must be finite and ordered, and counts non-negative integers, else `INVALID_SCHEMA`; an optional anywhere but a property, the outer body or the outer response schema also refuses it. Every occurrence of a shared schema is written in full where it is used. The diagnostics and extension keywords are listed in [What the document cannot say](../guides/openapi.md#what-the-document-cannot-say).
 

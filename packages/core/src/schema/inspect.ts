@@ -1,14 +1,16 @@
-// Does:  Inspects a schema at boot for unbounded fields, invalid bounds, a secret in a response and deep nesting.
+// Does:  Inspects a schema at boot for unbounded or unclassified fields, bad bounds, a response secret, deep nesting.
 // Holds: A secret node in a response is a finding unless an exposed node with a reason stands above it.
 
 import { MAX_JSON_DEPTH, tooDeepPointer } from './json-depth.ts';
 import { isModelSchema } from './node.ts';
+import { hiding } from './sensitivity.ts';
 import type { Finding, Schema, Sensitivity } from './types.ts';
 
 type Report = (code: Finding['code'], message: string) => void;
 
 interface Walk {
   readonly role: 'request' | 'response';
+  readonly classes: boolean;
   readonly findings: Finding[];
 }
 
@@ -55,7 +57,9 @@ function exclusive(report: Report, limit: string, value: unknown, unbounded: unk
   }
 }
 
-function inspectNode(schema: Schema, pointer: string, exempt: boolean, walk: Walk): void {
+// Does:  Inspects one node; hidden says a secret or personal class above it is written in place of its value.
+// Holds: A string is reported when neither it nor a node above it states a class the log projection hides it under.
+function inspectNode(schema: Schema, pointer: string, exempt: boolean, hidden: boolean, walk: Walk): void {
   if (!isModelSchema(schema)) {
     return;
   }
@@ -70,8 +74,12 @@ function inspectNode(schema: Schema, pointer: string, exempt: boolean, walk: Wal
       );
     }
   };
+  const below = hidden || ('sensitivity' in schema && hiding(schema.sensitivity) !== undefined);
   switch (schema.kind) {
     case 'string':
+      if (walk.classes && !hidden && schema.sensitivity === undefined) {
+        report('UNCLASSIFIED_FIELD', "a string needs sensitivity: 'secret', 'personal' or 'public'");
+      }
       bounded(report, 'a string', 'maxLength', schema.maxLength, schema.unbounded);
       count(report, 'maxLength', schema.maxLength);
       count(report, 'minLength', schema.minLength);
@@ -96,7 +104,7 @@ function inspectNode(schema: Schema, pointer: string, exempt: boolean, walk: Wal
       count(report, 'minProperties', schema.minProperties);
       secret(schema.sensitivity);
       for (const [key, property] of Object.entries(schema.properties)) {
-        inspectNode(property, `${pointer}/properties/${escapeKey(key)}`, exempt, walk);
+        inspectNode(property, `${pointer}/properties/${escapeKey(key)}`, exempt, below, walk);
       }
       return;
     case 'array':
@@ -106,35 +114,36 @@ function inspectNode(schema: Schema, pointer: string, exempt: boolean, walk: Wal
       ordered(report, 'minItems', schema.minItems, 'maxItems', schema.maxItems);
       exclusive(report, 'maxItems', schema.maxItems, schema.unbounded);
       secret(schema.sensitivity);
-      inspectNode(schema.items, `${pointer}/items`, exempt, walk);
+      inspectNode(schema.items, `${pointer}/items`, exempt, below, walk);
       return;
     case 'record':
       bounded(report, 'a record', 'maxProperties', schema.maxProperties, schema.unbounded);
       count(report, 'maxProperties', schema.maxProperties);
       exclusive(report, 'maxProperties', schema.maxProperties, schema.unbounded);
       secret(schema.sensitivity);
-      // Why: A record key cannot carry sensitivity (the builder refuses it), so it is never a secret finding.
-      inspectNode(schema.key, `${pointer}/propertyNames`, true, walk);
-      inspectNode(schema.value, `${pointer}/additionalProperties`, exempt, walk);
+      // Why: A record key cannot be secret (the builder refuses it), and a response carries the author's own keys.
+      inspectNode(schema.key, `${pointer}/propertyNames`, true, below, walk);
+      inspectNode(schema.value, `${pointer}/additionalProperties`, exempt, below, walk);
       return;
     case 'union':
       secret(schema.sensitivity);
       for (const [index, member] of schema.members.entries()) {
-        inspectNode(member, `${pointer}/anyOf/${String(index)}`, exempt, walk);
+        inspectNode(member, `${pointer}/anyOf/${String(index)}`, exempt, below, walk);
       }
       return;
     case 'optional':
-      inspectNode(schema.inner, pointer, exempt, walk);
+      inspectNode(schema.inner, pointer, exempt, hidden, walk);
       return;
     case 'exposed':
-      inspectNode(schema.inner, pointer, true, walk);
+      inspectNode(schema.inner, pointer, true, hidden, walk);
       return;
   }
 }
 
-export function inspectSchema(schema: Schema, role: 'request' | 'response'): readonly Finding[] {
-  const walk: Walk = { role, findings: [] };
-  inspectNode(schema, '', false, walk);
+// Does:  Lists a schema's findings; with classes, every string the log projection would write in full is one.
+export function inspectSchema(schema: Schema, role: 'request' | 'response', classes: boolean): readonly Finding[] {
+  const walk: Walk = { role, classes, findings: [] };
+  inspectNode(schema, '', false, false, walk);
   const deep = tooDeepPointer(schema);
   if (deep !== null) {
     walk.findings.push({

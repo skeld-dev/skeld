@@ -272,7 +272,15 @@ export function parsePostgresTarget(options: PostgresOptions): PostgresTarget {
   const beforeQuery = queryAt === -1 ? rest : rest.slice(0, queryAt);
   const slash = beforeQuery.indexOf('/');
   const authority = parseAuthority(slash === -1 ? beforeQuery : beforeQuery.slice(0, slash));
-  const database = slash === -1 ? '' : decode(beforeQuery.slice(slash + 1), 'database');
+  const path = slash === -1 ? '' : beforeQuery.slice(slash + 1);
+  // Why: An unencoded @ then / in a password puts its middle where the host is read, so only the position is shown.
+  if (path.includes('@')) {
+    throw refuseUrl(
+      'database',
+      'holds an unencoded @: write it as %40, whether it belongs to the password or the database name',
+    );
+  }
+  const database = decode(path, 'database');
   const parameters = parseQuery(queryAt === -1 ? '' : rest.slice(queryAt + 1));
   const tls = parseTls(options.tls);
   const transport = parseInsecure(options.insecure);
