@@ -72,7 +72,7 @@ A pnpm workspace. The published packages are `packages/core`, `packages/auth`, `
 
 ## Development
 
-You need Node.js 26.13.0 (the version in `.nvmrc`) and pnpm 12.19.0 (pinned in `package.json`). If you do not have that pnpm version, install it with `npm install --global pnpm@12.19.0 --allow-scripts=pnpm`.
+You need Node.js 26.15.0 (the version in `.nvmrc`) and pnpm 12.28.0 (pinned in `package.json`). If you do not have that pnpm version, install it with `npm install --global pnpm@12.28.0 --allow-scripts=pnpm`.
 
 From the repository root:
 

@@ -1,6 +1,6 @@
 # Your first request
 
-Run a small service, call it through its contract, then send input the contract refuses. You need the Node version in [`.nvmrc`](../../.nvmrc), pnpm 12.19.0, and a terminal in the repository root.
+Run a small service, call it through its contract, then send input the contract refuses. You need the Node version in [`.nvmrc`](../../.nvmrc), pnpm 12.28.0, and a terminal in the repository root.
 
 This walkthrough runs the hello example from a checkout of the [skeld repository](https://github.com/skeld-dev/skeld). To add skeld to your own project from npm, start with [Install skeld](install.md).
 

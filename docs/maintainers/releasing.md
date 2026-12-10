@@ -189,8 +189,8 @@ The Worker name is `skeld-website`.
 | Root directory            | `website`                                                                                 |
 | Build command             | `pnpm --filter @skeld/website --filter skeld install --frozen-lockfile && pnpm run build` |
 | Deploy command            | `npx cf@1.0.0 deploy ./dist`                                                              |
-| `NODE_VERSION`            | `26.13.0`                                                                                 |
-| `PNPM_VERSION`            | `12.19.0`                                                                                 |
+| `NODE_VERSION`            | `26.15.0`                                                                                 |
+| `PNPM_VERSION`            | `12.28.0`                                                                                 |
 | `SKIP_DEPENDENCY_INSTALL` | `1`                                                                                       |
 
 The whole repository must be checked out. The filtered install includes root TypeScript tooling and the

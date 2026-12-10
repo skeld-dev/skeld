@@ -48,7 +48,7 @@ export const publicOrigin = 'http://bench.test';
 export const browserOrigin = 'http://app.bench.test';
 
 export const busyLoadAverage = 1.0;
-export const protocolNode = 'v26.13.0';
+export const protocolNode = 'v26.15.0';
 export const tasksetPath = '/usr/bin/taskset';
 export const serverCores = '7';
 export const runnerCores = '3-6';
