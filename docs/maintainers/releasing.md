@@ -180,7 +180,7 @@ with `examples/hello`.
 ## Cloudflare Workers Builds
 
 Connect `skeld-dev/skeld` through the Cloudflare dashboard. Select a Worker with static assets,
-using the existing `website/wrangler.json`; do not generate a second site or a Pages-specific configuration.
+using the existing `website/cloudflare.config.ts`; do not generate a second site or a Pages-specific configuration.
 The Worker name is `skeld-website`.
 
 | Setting                   | Value                                                                                     |
@@ -188,7 +188,7 @@ The Worker name is `skeld-website`.
 | Production branch         | `main`                                                                                    |
 | Root directory            | `website`                                                                                 |
 | Build command             | `pnpm --filter @skeld/website --filter skeld install --frozen-lockfile && pnpm run build` |
-| Deploy command            | `pnpm exec wrangler deploy`                                                               |
+| Deploy command            | `npx cf@1.0.0 deploy ./dist`                                                              |
 | `NODE_VERSION`            | `26.13.0`                                                                                 |
 | `PNPM_VERSION`            | `12.19.0`                                                                                 |
 | `SKIP_DEPENDENCY_INSTALL` | `1`                                                                                       |
@@ -196,7 +196,8 @@ The Worker name is `skeld-website`.
 The whole repository must be checked out. The filtered install includes root TypeScript tooling and the
 website dependencies; it does not install the benchmark workspace or make the website depend on core.
 The website also reads canonical root Markdown and selected public source examples at build time.
-Wrangler uploads only `website/dist`, as configured relative to its config file.
+The deploy command uploads only `website/dist`, as an assets-only Worker. It fetches the Cloudflare CLI (`cf`)
+at the version it names, so the repository has no Cloudflare dependency and Dependabot does not raise that pin.
 
 Start with all build watch paths enabled. If limiting them later, include `website/*`, `docs/*`, `examples/*`,
 `packages/core/README.md`, `tests/README.md`, `benchmarks/README.md`, `CONTRIBUTING.md`, `LICENSE`, `.nvmrc`,
@@ -208,8 +209,8 @@ provide the deployment gate. Keep automatic production deployment disabled until
 run succeeds and branch protection is configured. Enable branch previews only for trusted branches initially.
 The Cloudflare Git integration manages its build credentials; no Cloudflare API token is needed in GitHub.
 
-The filtered install, production build, and `wrangler deploy --dry-run` were verified in a clean temporary
-checkout. Account connection, domain routing, production deployment and live endpoint checks remain separate.
+The filtered install, production build, and `npx cf@1.0.0 deploy ./dist --dry-run` were verified in a clean
+temporary checkout. Account connection, domain routing, production deployment and live endpoint checks remain separate.
 
 ## References
 

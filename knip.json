@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  "ignoreBinaries": ["openssl", "taskset"],
+  "ignoreBinaries": ["cf", "openssl", "taskset"],
   "ignoreExportsUsedInFile": {
     "interface": true,
     "type": true

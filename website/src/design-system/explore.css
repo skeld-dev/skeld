@@ -87,9 +87,6 @@
   letter-spacing: -0.04em;
   line-height: 1.2;
 }
-.explore-scene h2:focus-visible {
-  outline: 0;
-}
 .explore-scene-note {
   margin-top: 12px;
   color: var(--color-readable);
@@ -274,6 +271,9 @@
 .explore-reference strong {
   color: var(--color-soft);
   font-weight: 500;
+}
+.explore-scene h2:focus-visible {
+  outline: 0;
 }
 @media (max-width: 1120px) {
   .explore-flow {

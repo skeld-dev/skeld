@@ -71,12 +71,12 @@
 .build-file-tab[aria-selected="true"] > span {
   color: var(--color-ice);
 }
+.build-file-tab:focus-visible {
+  outline-offset: -6px;
+}
 .build-file-tab:not([aria-selected="true"]):hover {
   background: var(--color-control);
   color: var(--color-frost);
-}
-.build-file-tab:focus-visible {
-  outline-offset: -6px;
 }
 .build-files slot[name="panel"] {
   display: grid;

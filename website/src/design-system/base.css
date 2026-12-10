@@ -75,14 +75,18 @@ button,
 a {
   touch-action: manipulation;
 }
+button {
+  border-radius: 0;
+}
+a,
+button {
+  cursor: pointer;
+}
 button:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--color-ice);
   outline-offset: 6px;
-}
-button {
-  border-radius: 0;
 }
 ::selection {
   background: var(--color-ice);
@@ -134,10 +138,6 @@ html {
 }
 ::-webkit-scrollbar-thumb:active {
   background: var(--color-ice);
-}
-a,
-button {
-  cursor: pointer;
 }
 button[aria-disabled="true"] {
   cursor: not-allowed;
