@@ -13,7 +13,7 @@
       "!!**/.tsout",
       "!!.project",
       "!!.claude",
-      "!!website/.wrangler"
+      "!!website/.cloudflare"
     ]
   },
   "formatter": {
@@ -250,7 +250,7 @@
       }
     },
     {
-      "includes": ["website/vite.config.ts"],
+      "includes": ["website/vite.config.ts", "website/cloudflare.config.ts"],
       "linter": {
         "rules": {
           "style": {

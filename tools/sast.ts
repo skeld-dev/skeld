@@ -7,8 +7,8 @@ import { totalmem } from 'node:os';
 import { join } from 'node:path';
 
 // Why: A different CLI or query pack version is a different analysis, so a clean local run would not predict CI.
-const codeqlVersion = '2.27.4';
-const semgrepVersion = '1.182.1';
+const codeqlVersion = '2.27.6';
+const semgrepVersion = '1.189.0';
 const root = new URL('..', import.meta.url).pathname;
 const work = join(root, '.sast/codeql');
 const languages = ['javascript-typescript', 'actions'];

@@ -4,7 +4,7 @@
 /pnpm-workspace.yaml @ul0gic
 /pnpm-lock.yaml @ul0gic
 /**/package.json @ul0gic
-/website/wrangler.json @ul0gic
+/website/cloudflare.config.ts @ul0gic
 /tools/ @ul0gic
 /tests/support/suites.ts @ul0gic
 /.semgrep/ @ul0gic

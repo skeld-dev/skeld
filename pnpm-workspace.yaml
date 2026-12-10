@@ -9,10 +9,9 @@ packages:
 # Keep benchmark-only optional peers out of the website dependency graph.
 projectScopedOptionalPeers: true
 
-# These pinned tools validate their platform binaries during installation.
+# esbuild validates its platform binary during installation.
 allowBuilds:
   esbuild: true
-  workerd: true
 
 # hyperid uses only uuid.v4; 11.1.1 retains CommonJS support and fixes the buffer bounds advisory.
 overrides:

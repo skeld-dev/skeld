@@ -6,7 +6,7 @@ For a substantial API or behavior change, open an issue to discuss the use case 
 
 ## Set up the checkout
 
-Use the Node version pinned in [`.nvmrc`](.nvmrc) and pnpm 12.19.0, pinned in `package.json`. From the repository root:
+Use the Node version pinned in [`.nvmrc`](.nvmrc) and pnpm 12.28.0, pinned in `package.json`. From the repository root:
 
 ```sh
 pnpm install
@@ -59,7 +59,7 @@ Before you open one, run the static analysis that the pull request runs, with th
 pnpm run sast
 ```
 
-It runs the Semgrep rules in `.semgrep` over the core and auth sources, then CodeQL with `.github/codeql/codeql-config.yml`, and exits non-zero on any finding, printed as `path:line rule-id`. It needs Semgrep 1.182.1 and the CodeQL CLI 2.27.4 on your `PATH`; when either is missing or at another version, it says which and how to install it. CodeQL is free to use on this repository because it is open source. A CodeQL run takes about three minutes.
+It runs the Semgrep rules in `.semgrep` over the core and auth sources, then CodeQL with `.github/codeql/codeql-config.yml`, and exits non-zero on any finding, printed as `path:line rule-id`. It needs Semgrep 1.189.0 and the CodeQL CLI 2.27.6 on your `PATH`; when either is missing or at another version, it says which and how to install it. CodeQL is free to use on this repository because it is open source. A CodeQL run takes about three minutes.
 
 Then run the test group your change affects, for example `pnpm test runtime`.
 

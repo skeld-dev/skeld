@@ -182,8 +182,8 @@ try {
     gate !== undefined &&
       typeof gate.default === 'string' &&
       typeof gate.types === 'string' &&
-      coreFiles.includes(String(gate.default).replace(/^\.\//, '')) &&
-      coreFiles.includes(String(gate.types).replace(/^\.\//, '')),
+      coreFiles.includes(gate.default.replace(/^\.\//, '')) &&
+      coreFiles.includes(gate.types.replace(/^\.\//, '')),
     JSON.stringify(gate),
   );
   report.check(
