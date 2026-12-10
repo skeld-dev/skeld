@@ -181,17 +181,18 @@ with `examples/hello`.
 
 Connect `skeld-dev/skeld` through the Cloudflare dashboard. Select a Worker with static assets,
 using the existing `website/cloudflare.config.ts`; do not generate a second site or a Pages-specific configuration.
-The Worker name is `skeld-website`.
+The Worker name is `skeld`. `website/cloudflare.config.ts` names the same Worker, because `cf` deploys to the
+name in that file.
 
-| Setting                   | Value                                                                                     |
-| ------------------------- | ----------------------------------------------------------------------------------------- |
-| Production branch         | `main`                                                                                    |
-| Root directory            | `website`                                                                                 |
-| Build command             | `pnpm --filter @skeld/website --filter skeld install --frozen-lockfile && pnpm run build` |
-| Deploy command            | `npx cf@1.0.0 deploy ./dist`                                                              |
-| `NODE_VERSION`            | `26.15.0`                                                                                 |
-| `PNPM_VERSION`            | `12.28.0`                                                                                 |
-| `SKIP_DEPENDENCY_INSTALL` | `1`                                                                                       |
+| Setting                   | Value                                                                                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Production branch         | `main`                                                                                                            |
+| Root directory            | `website`                                                                                                         |
+| Build command             | `pnpm --filter @skeld/website --filter skeld install --frozen-lockfile && pnpm --filter @skeld/website run build` |
+| Deploy command            | `pnpm --filter @skeld/website exec npx --yes cf@1.0.0 deploy ./dist`                                              |
+| `NODE_VERSION`            | `26.15.0`                                                                                                         |
+| `PNPM_VERSION`            | `12.28.0`                                                                                                         |
+| `SKIP_DEPENDENCY_INSTALL` | `1`                                                                                                               |
 
 The whole repository must be checked out. The filtered install includes root TypeScript tooling and the
 website dependencies; it does not install the benchmark workspace or make the website depend on core.
@@ -209,7 +210,7 @@ provide the deployment gate. Keep automatic production deployment disabled until
 run succeeds and branch protection is configured. Enable branch previews only for trusted branches initially.
 The Cloudflare Git integration manages its build credentials; no Cloudflare API token is needed in GitHub.
 
-The filtered install, production build, and `npx cf@1.0.0 deploy ./dist --dry-run` were verified in a clean
+The filtered install, production build, and the deploy command with `--dry-run` were verified in a clean
 temporary checkout. Account connection, domain routing, production deployment and live endpoint checks remain separate.
 
 ## References
