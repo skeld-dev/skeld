@@ -22,7 +22,9 @@ An error from a schema builder can occur before `listen()`. A plugin can also fa
 | Response                     | Likely boundary                       | What to inspect                                                                             |
 | ---------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
 | 400 `VALIDATION`             | Request schema                        | `details` paths, declared fields, JSON types, duplicate declared cookies                    |
-| 400 `BAD_REQUEST`            | Parsing or structural refusal         | JSON syntax, nesting, and forbidden object keys                                             |
+| 400 `BAD_REQUEST`            | Parsing or structural refusal         | JSON syntax, nesting, forbidden object keys, and a missing or repeated `Host` header        |
+| 400 with no body             | Node's HTTP parser                    | Bytes that are not HTTP; requests sent before them on the connection were answered first    |
+| No response                  | A connection that was closing         | A request sent behind a `connection: close` response; resend it on a new connection         |
 | 403 `CROSS_ORIGIN`           | Cross-site check or refused preflight | Actual `Origin`, `Sec-Fetch-Site`, `publicOrigin`, and the route's policy                   |
 | 404 `NOT_FOUND`              | Routing                               | Method, path, scope prefix, and whether an OPTIONS request is really a configured preflight |
 | 413 `PAYLOAD_TOO_LARGE`      | Body cap                              | Schema-derived limit as well as configured `bodyLimit`                                      |

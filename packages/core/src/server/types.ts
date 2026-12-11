@@ -39,12 +39,12 @@ export interface ServerOptions<A extends AccessTypes = NoAccess> {
   readonly keepAliveTimeout?: number;
   /**
    * Time allowed to receive a whole request, in ms, at most 2 147 483 647 (default 300 000).
-   * A request still arriving after it is answered 408 and its connection closed, up to a tenth of `headersTimeout` later (at least 1 s, at most 30 s).
+   * A request still arriving after it is answered 408 and its connection closed, up to a tenth of `headersTimeout` later (at least 1 s, at most 30 s) and after any response still owed on that connection; when it runs out while the rest of a pipelined request waits unread, that request is timed instead from when reading resumes, by `headersTimeout` and `handlerTimeoutMs`.
    */
   readonly requestTimeout?: number;
   /**
    * Time allowed to receive the request headers, in ms, at most 2 147 483 647 and `requestTimeout` (default 60 000).
-   * Headers still arriving after it are answered 408 and the connection closed, up to a tenth of it later (at least 1 s, at most 30 s).
+   * Headers still arriving after it are answered 408 and the connection closed, up to a tenth of it later (at least 1 s, at most 30 s) and after any response still owed on that connection; when it runs out while the rest of a pipelined request waits unread, those headers get it again from when reading resumes.
    */
   readonly headersTimeout?: number;
   /** Largest request header block accepted, in bytes; a larger one is refused with 431 (default 16 KiB). */
@@ -56,7 +56,7 @@ export interface ServerOptions<A extends AccessTypes = NoAccess> {
   readonly sendTimeoutMs?: number;
   /**
    * Most connections open at once; one more is closed on accept, before any byte is read (default 10 000).
-   * Each open connection holds a file descriptor and its buffers; a proxy in front needs at most its pool size.
+   * Each open connection holds a file descriptor and its buffers and runs one request at a time; a proxy in front needs at most its pool size.
    */
   readonly maxConnections?: number;
   /**

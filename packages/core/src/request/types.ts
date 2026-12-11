@@ -2,6 +2,7 @@
 // Holds: Every parser result is a union tagged by kind, so a refusal is a value the caller must handle.
 
 export type FramingFault =
+  | 'missing-host'
   | 'duplicate-host'
   | 'duplicate-authorization'
   | 'duplicate-content-type'

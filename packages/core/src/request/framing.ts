@@ -1,9 +1,9 @@
-// Does:  Checks raw headers for a repeated Host, Authorization or Content-Type and a Transfer-Encoding not chunked.
+// Does:  Checks raw headers: Host missing or repeated, Authorization or Content-Type repeated, a coding not chunked.
 // Holds: Only an exact 'chunked' Transfer-Encoding passes; any other coding, or a list of codings, is a fault.
 
 import type { FramingFault } from './types.ts';
 
-export function checkFraming(rawHeaders: readonly string[]): FramingFault | null {
+export function checkFraming(rawHeaders: readonly string[], requiresHost: boolean): FramingFault | null {
   // Why: rawHeaders keeps the repeats that Node's merged headers object drops.
   let hosts = 0;
   let authorizations = 0;
@@ -29,5 +29,6 @@ export function checkFraming(rawHeaders: readonly string[]): FramingFault | null
       return 'transfer-encoding';
     }
   }
-  return null;
+  // Why: An HTTP/1.1 request without Host is answered 400 (RFC 9112 section 3.2).
+  return hosts === 0 && requiresHost ? 'missing-host' : null;
 }

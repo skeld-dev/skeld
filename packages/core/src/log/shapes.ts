@@ -75,7 +75,7 @@ export interface Destination {
   // Does:  Queues one line; reserve is whether it may use the last part of the queue kept back from ordinary records.
   enqueue(line: string, reserve: boolean): boolean;
   counts(): QueueCounts;
-  close(timeoutMs: number): Promise<void>;
+  close(): Promise<void>;
 }
 
 // Why: A gate's security events share the engine's windows, under the names its gate registered at boot.

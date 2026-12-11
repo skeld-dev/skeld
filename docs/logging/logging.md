@@ -38,7 +38,7 @@ The `log` option of `createServer` is a `LogOptions` object (from `@skeld/core/l
 | `errorText`           | `boolean`                   | `false`      | writes an error's message and its cause's message                                      |
 | `errorFrames`         | `boolean`                   | `false`      | writes an error's stack frames; runs the process's stack formatter during the log call |
 | `sink`                | `LogSink`                   | none: stdout | receives the records instead of stdout                                                 |
-| `flushTimeoutMs`      | integer, 1 to 2,147,483,647 | `1000`       | how long `close()` waits for queued records to be written                              |
+| `flushTimeoutMs`      | integer, 1 to 2,147,483,647 | `1000`       | how long `close()`, or a process that runs out of work, waits for queued records       |
 
 `Severity` is `'debug' | 'info' | 'warn' | 'error' | 'fatal'`. `fatal` is a severity only: it does not stop the process.
 
@@ -202,6 +202,8 @@ Two exceptions:
 - Queued records are written in batches of whole lines, at most 64 KiB. A queued record never waits for a later request: a timer starts the next batch, 5 ms after a record is queued in this release; that delay is an implementation value, not a guarantee.
 - One write to fd 1 is active per process, not per server. Servers in one process take turns, one batch each. A write that fails with any error but `EAGAIN` loses its batch, counted as `write_failed`; the next batch is tried. On `EAGAIN` the same batch is tried again after 10 ms, without limit.
 - `close()` closes connections, runs disposers, writes `skeld.server.closed` (a worker's `close()` has no connections and writes `skeld.worker.closed`) and pending suppression summaries, then waits for the queue to empty, for at most `flushTimeoutMs`. At the deadline, records still queued are dropped as `shutdown` and `close()` resolves. A batch already handed over stays in flight: the deadline cancels nothing and bounds what `close()` waits for, not the write or the process's exit. `close()` never rejects for a log reason.
+- A process that ends without `close()` still writes the records it queued. When the event loop has nothing left to run, each log holding records waits for them as `close()` does, for at most `flushTimeoutMs`, and the process then ends by itself. The process can therefore end up to `flushTimeoutMs` later than it would without queued records. A failed write or sink call is counted as it is under `close()`, and records still queued at the deadline are dropped as `shutdown`. The log keeps accepting records while it waits, but records that keep arriving, such as from a sink that logs on every call, do not extend the wait. Node.js emits `beforeExit` again after the wait, so a `beforeExit` listener of your own runs a second time when records were queued. A record that listener writes is written when the log already held records or when the listener also starts asynchronous work; otherwise the process ends before it is written. If stdout is a pipe that is full because its reader has stopped reading, a process that never calls `close()` does not end until the reader reads or closes the pipe, as after `close()`.
+- Nothing is written when the process ends through `process.exit()`, an uncaught exception or a signal it does not handle. Node.js runs no asynchronous work on those paths, so queued records are lost and no count records them. Call `close()` before you end the process.
 - While one write is still active, no other server of the process writes to stdout. Its records wait in its own queue, under its own cap, until that write settles.
 
 ## Stats
@@ -248,7 +250,7 @@ process.stderr.write(`dropped at shutdown: ${stats.dropped.shutdown}, in flight:
 | one batch                                                                                | 64 KiB                             |
 | records per event and route in one suppression window                                    | 20 per 10 s                        |
 | retry after `EAGAIN`                                                                     | 10 ms                              |
-| `close()` flush deadline                                                                 | `flushTimeoutMs`, default 1,000 ms |
+| `close()` flush deadline, and the wait when a process runs out of work                   | `flushTimeoutMs`, default 1,000 ms |
 
 ## Accepted risks
 

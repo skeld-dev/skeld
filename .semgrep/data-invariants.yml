@@ -266,3 +266,107 @@ rules:
       references:
         - ".project/adr/107-build-skeld-data-as-one-workspace-with-its-own-diag-map-and-semgrep-rules.md"
         - ".project/adr/112-let-the-limiter-import-isipv4-and-isipv6-from-node-net.md"
+  - id: data-limit-postgres-operator-outside-pg-catalog
+    languages: [ typescript ]
+    severity: ERROR
+    message: >-
+      A statement on the postgres side of the limiter names an operator without pg_catalog, so a schema
+      earlier on search_path can supply it. Write operator(pg_catalog.=) and the like; in (subquery) becomes
+      operator(pg_catalog.=) any (subquery) and like becomes operator(pg_catalog.~~).
+    paths:
+      include:
+        - "/packages/data/src/limit/"
+      exclude:
+        - "**/dist/**"
+        - "**/.tsout/**"
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: "{ ..., postgres: $PG, ... }"
+              - focus-metavariable: $PG
+          - patterns:
+              - pattern-inside: if ($E === 'postgres') $PG
+              - focus-metavariable: $PG
+          - patterns:
+              - pattern-inside: "$E === 'postgres' ? $PG : $O"
+              - focus-metavariable: $PG
+      - pattern-either:
+          - pattern-inside: '"..."'
+          - pattern-inside: "`...`"
+      - pattern-either:
+          - pattern-regex: |-
+              (?i)(?:\$\{[^}]*\}|'[^'\s]*'|"[^"\s]+"|--[^\n'"`]*|/\*[\s\S]*?\*/)(*SKIP)(*F)|(?:\bSET\s+(?:(?:LOCAL|SESSION)\s+)?(?:[\w."]+|\([^)]*\))|,\s*[\w."]+|\bWITH\s*\(\s*[\w."]+|['"`]\s*[\w."]+)\s*=(?![=>])(*SKIP)(*F)|(?<![<>!=:])(?<!pg_catalog\.)=(?![=>])
+          - pattern-regex: |-
+              (?i)(?:\$\{[^}]*\}|'[^'\s]*'|"[^"\s]+"|--[^\n'"`]*|/\*[\s\S]*?\*/)(*SKIP)(*F)|(?<![<>=!])(?<!pg_catalog\.)(?:<>|!=|<=|>=|<|>)(?![<>=])
+          - pattern-regex: |-
+              (?i)(?:\$\{[^}]*\}|'[^'\s]*'|"[^"\s]+"|--[^\n'"`]*|/\*[\s\S]*?\*/|\b(?:SELECT|RETURNING|DISTINCT|ALL)\s+\*)(*SKIP)(*F)|(?<=[\w$)\]}])\s*[-+*/]\s*(?=[\w$(])|(?<=[\w$)\]}'"])\s*\|\|\s*(?=[\w$('"])
+          - pattern-regex: |-
+              (?i)(?:\$\{[^}]*\}|'[^'\s]*'|"[^"\s]+"|--[^\n'"`]*|/\*[\s\S]*?\*/)(*SKIP)(*F)|\b(?:NOT\s+)?(?:IN\s*(?:['"`]\s*\+\s*['"`]\s*)?\(|I?LIKE\b|SIMILAR\s+TO\b|BETWEEN\b|IS\s+(?:NOT\s+)?DISTINCT\s+FROM\b)
+    metadata:
+      category: security
+      references:
+        - ".project/security/controls.md"
+  - id: data-limit-postgres-type-outside-pg-catalog
+    languages: [ typescript ]
+    severity: ERROR
+    message: >-
+      A statement on the postgres side of the limiter names the type text or bytea without pg_catalog, so a
+      schema earlier on search_path can supply it. Write pg_catalog.text or pg_catalog.bytea.
+    paths:
+      include:
+        - "/packages/data/src/limit/"
+      exclude:
+        - "**/dist/**"
+        - "**/.tsout/**"
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: "{ ..., postgres: $PG, ... }"
+              - focus-metavariable: $PG
+          - patterns:
+              - pattern-inside: if ($E === 'postgres') $PG
+              - focus-metavariable: $PG
+          - patterns:
+              - pattern-inside: "$E === 'postgres' ? $PG : $O"
+              - focus-metavariable: $PG
+      - pattern-either:
+          - pattern-inside: '"..."'
+          - pattern-inside: "`...`"
+      - pattern-regex: |-
+          (?i)(?:\$\{[^}]*\}|'[^'\s]*'|"[^"\s]+"|--[^\n'"`]*|/\*[\s\S]*?\*/)(*SKIP)(*F)|::\s*(?:text|bytea)\b|\bAS\s+(?:text|bytea)\s*(?:\[\s*\]\s*)?\)|\bTYPE\s+(?:text|bytea)\b|(?:[(,'"`]|\bCOLUMN(?:\s+IF\s+NOT\s+EXISTS)?)\s*"?[a-z_]\w*"?\s+(?:text|bytea)\b
+    metadata:
+      category: security
+      references:
+        - ".project/security/controls.md"
+  - id: data-limit-postgres-function-outside-pg-catalog
+    languages: [ typescript ]
+    severity: ERROR
+    message: >-
+      A statement on the postgres side of the limiter calls a function without pg_catalog, so a schema
+      earlier on search_path can supply it. Write pg_catalog.name(...), as in pg_catalog.statement_timestamp().
+    paths:
+      include:
+        - "/packages/data/src/limit/"
+      exclude:
+        - "**/dist/**"
+        - "**/.tsout/**"
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: "{ ..., postgres: $PG, ... }"
+              - focus-metavariable: $PG
+          - patterns:
+              - pattern-inside: if ($E === 'postgres') $PG
+              - focus-metavariable: $PG
+          - patterns:
+              - pattern-inside: "$E === 'postgres' ? $PG : $O"
+              - focus-metavariable: $PG
+      - pattern-either:
+          - pattern-inside: '"..."'
+          - pattern-inside: "`...`"
+      - pattern-regex: |-
+          (?i)(?:\$\{[^}]*\}|'[^'\s]*'|"[^"\s]+"|--[^\n'"`]*|/\*[\s\S]*?\*/|\b(?:INTO|TABLE|EXISTS|ON|REFERENCES|USING|WITH|AS)\s+[\w."]+\s*\()(*SKIP)(*F)|(?<![\w.$"])(?!pg_catalog\.)(?!(?:all|and|any|array|as|between|bit|by|case|cast|char|character|check|coalesce|collate|conflict|current_time|current_timestamp|dec|decimal|default|distinct|else|exclude|exists|extract|filter|float|for|from|greatest|grouping|having|in|interval|into|is|join|key|lateral|least|limit|localtime|localtimestamp|not|nullif|numeric|offset|on|operator|or|over|overlay|position|primary|references|returning|row|select|set|some|substring|table|then|time|timestamp|trim|unique|using|values|varchar|when|where|window|with|within)\()(?:[a-z_]\w*\.)*[a-z_]\w*\(
+    metadata:
+      category: security
+      references:
+        - ".project/security/controls.md"

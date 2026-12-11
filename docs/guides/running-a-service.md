@@ -40,6 +40,14 @@ These are distinct budgets, not interchangeable names for one deadline. A handle
 
 Choose downstream, service, and proxy timeouts together so the application has time to finish or report a failure before an outer layer gives up. Include cleanup callbacks when setting the process supervisor's termination grace period: each has its own deadline, so total cleanup can exceed one `pluginCloseTimeoutMs` interval.
 
+## Expect one request at a time per connection
+
+A client may send several requests on one keep-alive connection without waiting for each answer. skeld answers them in the order they arrived and starts each handler only after the response before it has finished, so one connection never runs two handlers at once. A client that sends requests this way waits for the sum of their handler times.
+
+A response with `connection: close` is the last one on its connection, whether the client asked for it or the server sent it after a refusal, a handler timeout or during shutdown. Requests sent behind it are not processed and get no answer; the client resends them on a new connection.
+
+When bytes behind a request cannot be read as HTTP, the requests received before them are still answered in order, up to any response with `connection: close`, after which nothing more is sent. If none of those responses closed the connection, the client then gets `HTTP/1.1 400 Bad Request` with `Connection: close` and no body, and the connection closes. Headers over `maxHeaderSize` get 431 and headers slower than `headersTimeout` get 408 the same way. A request is timed from its first byte, but when that time runs out while the rest of a pipelined request waits unread for earlier requests to finish, it is timed again from when skeld resumes reading it. An HTTP/1.1 request without a `Host` header gets the standard 400 `BAD_REQUEST` error body.
+
 ## Decide which records you need
 
 Default logging writes boot, engine errors, and security refusals, plus author records at enabled levels. Enable `log: { access: true }` when each covered request needs a terminal access record. Keep incidental console output off the same stdout pipe if a collector expects intact JSON lines.
@@ -50,7 +58,7 @@ Error text, stack frames, custom error identifiers, client addresses, and inboun
 
 ## Shut down through the server
 
-The runnable examples handle SIGINT and SIGTERM and await `server.close()`. Follow that lifecycle instead of calling `process.exit()` as the first step: the server needs an opportunity to drain HTTP work, release plugin resources, and flush logs.
+The runnable examples handle SIGINT and SIGTERM and await `server.close()`. Follow that lifecycle instead of calling `process.exit()` as the first step: the server needs an opportunity to drain HTTP work, release plugin resources, and flush logs. A response still being prepared when `close()` starts is sent with `connection: close`, so a request waiting behind it on the same connection is not started.
 
 `close()` can reject when resource cleanup fails. Make that failure visible to the process supervisor. Do not assume the final `skeld.server.closed` record proves every log was delivered: it is a snapshot before the last flush. Post-close statistics distinguish queued drops from still-pending delivery.
 
@@ -59,6 +67,8 @@ The runnable examples handle SIGINT and SIGTERM and await `server.close()`. Foll
 A migration script, a queue consumer or a scheduled job can run the service's plugins and gate without serving requests: `createWorker` from `@skeld/core/worker` boots them and opens no listener. The [worker reference](../reference/core.md#workers-plugins-without-a-listener) gives its members, the order of `start` and its refusals.
 
 Shut down through `worker.close()`. It aborts the worker's signal, runs every `onClose` callback, writes `skeld.worker.closed` and flushes the log. A script that finishes its work calls `close()` in a `finally` block. The framework adds no signal handler: a long-running worker wires SIGTERM and SIGINT to `worker.close()` itself, or a SIGTERM ends the process without running any `onClose` callback.
+
+A script that ends without `close()` runs no `onClose` callback and writes no `skeld.worker.closed`, but the records it already queued, such as `skeld.worker.started`, are still written: when nothing is left to run, the log waits for them for at most `log.flushTimeoutMs`, then the process exits. That wait can end the process up to `log.flushTimeoutMs` later, and a `beforeExit` listener of your own runs a second time after it. A script that ends with `process.exit()`, an uncaught exception or an unhandled signal loses its queued records. See [queue, flush and shutdown](../logging/logging.md#queue-flush-and-shutdown).
 
 The framework itself opens no listening socket for a worker. That promise covers only what the framework does:
 

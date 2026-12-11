@@ -1,5 +1,5 @@
-// Does:  Delivers a refused body's response through a bounded half-close, then stops the connection.
-// Holds: A refused socket dispatches no later request; its grace ends on a deadline, a byte cap or the peer's EOF.
+// Does:  Delivers a connection's last response through a bounded half-close, then stops the connection.
+// Holds: A grace ends on a deadline, a byte cap or the peer's EOF; past 256 at once the close is immediate.
 
 import type { IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
@@ -9,25 +9,13 @@ import { end, event, limit, track } from '#diag';
 const GRACE_MS = 500;
 const DISCARD_BYTES = 256 * 1024;
 const MAX_GRACES = 256;
-const refused = new WeakMap<Socket, () => void>();
+const staged = new WeakSet<Socket>();
 let graces = 0;
 
-// Does:  Stops a request that arrived on a socket already refused; true means the caller must not handle it.
-export function stopRefusedPipeline(req: IncomingMessage): boolean {
-  const stop = refused.get(req.socket);
-  if (stop === undefined) {
-    return false;
-  }
-  stop();
-  event('refuse.close', 'pipeline');
-  return true;
-}
-
-// Does:  Arms the socket so that ending the response half-closes it and drains input within the bounds.
+// Does:  Arms the socket so that ending it half-closes it and drains input within the bounds; input is the unread body.
 // Holds: Idempotent per socket; the socket's own destroySoon is restored when it closes.
-export function stageBodyRefusal(req: IncomingMessage): void {
-  const { socket } = req;
-  if (refused.has(socket)) {
+function stage(socket: Socket, input: IncomingMessage | null): void {
+  if (staged.has(socket)) {
     return;
   }
   const original = socket.destroySoon;
@@ -35,11 +23,6 @@ export function stageBodyRefusal(req: IncomingMessage): void {
   let span: ReturnType<typeof track> | null = null;
   let received = 0;
   let paused = false;
-  const stop = (): void => {
-    paused = true;
-    req.pause();
-    socket.pause();
-  };
   const onResume = (): void => {
     if (paused) {
       socket.pause();
@@ -49,7 +32,9 @@ export function stageBodyRefusal(req: IncomingMessage): void {
     received += chunk.length;
     limit('limit.refusal_bytes', received, DISCARD_BYTES);
     if (received >= DISCARD_BYTES) {
-      stop();
+      paused = true;
+      input?.pause();
+      socket.pause();
       event('refuse.close', 'bytes');
     }
   };
@@ -69,13 +54,13 @@ export function stageBodyRefusal(req: IncomingMessage): void {
     socket.off('data', onData);
     socket.off('resume', onResume);
     socket.off('end', onEnd);
-    refused.delete(socket);
+    staged.delete(socket);
     socket.destroySoon = original;
   };
-  refused.set(socket, stop);
+  staged.add(socket);
   socket.once('close', onClose);
   socket.on('resume', onResume);
-  // Why: Node calls destroySoon after the response finishes, so only this refused socket's teardown changes.
+  // Why: Node calls destroySoon after the response finishes, so only this staged socket's teardown changes.
   socket.destroySoon = (): void => {
     if (timer !== null) {
       return;
@@ -97,7 +82,19 @@ export function stageBodyRefusal(req: IncomingMessage): void {
     socket.once('end', onEnd);
     socket.end();
     if (!paused) {
-      req.resume();
+      input?.resume();
     }
   };
+}
+
+// Does:  Arms a refused request's socket so that ending its response half-closes it and drains the unread body.
+export function stageBodyRefusal(req: IncomingMessage): void {
+  stage(req.socket, req);
+}
+
+// Does:  Half-closes a socket whose last bytes are written and fully closes it when its grace ends.
+export function closeInStages(socket: Socket): void {
+  // Why: No input is resumed: the parser has failed, so every byte read would raise the same fault again.
+  stage(socket, null);
+  socket.destroySoon();
 }

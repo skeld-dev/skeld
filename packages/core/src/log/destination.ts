@@ -1,6 +1,8 @@
-// Does:  Joins one server's queue to the process's stdout writer or to its sink, and closes it under a deadline.
+// Does:  Joins one server's queue to the process's stdout writer or to its sink, and flushes it under a deadline.
 // Holds: The deadline cancels nothing: a batch already handed over stays in flight and settles once, after close too.
 
+import { count } from '#diag';
+import { holdAtExit, releaseAtExit } from './exit-flush.ts';
 import { createQueue } from './queue.ts';
 import type { Destination, ResolvedLog } from './shapes.ts';
 import { createSinkRunner } from './sink-runner.ts';
@@ -17,6 +19,9 @@ export function createDestination(resolved: ResolvedLog, onRecovered: () => void
   });
   const runner = resolved.sink === null ? null : createSinkRunner(resolved.sink);
   let finished: (() => void) | null = null;
+  let deadline: ReturnType<typeof setTimeout> | null = null;
+  // Does:  True from a record queued at an idle queue until the queue is next idle; holds the exit flush at most once.
+  let busy = false;
 
   const turn: WriterTurn = {
     take() {
@@ -54,33 +59,68 @@ export function createDestination(resolved: ResolvedLog, onRecovered: () => void
       } else {
         queue.schedule();
       }
-    } else if (finished !== null && queue.idle()) {
-      finished();
+    } else if (queue.idle()) {
+      becameIdle();
     }
   }
 
+  function becameIdle(): void {
+    busy = false;
+    releaseAtExit(waitAtExit);
+    endWait();
+  }
+
+  function endWait(): void {
+    if (deadline !== null) {
+      clearTimeout(deadline);
+      deadline = null;
+    }
+    finished?.();
+    finished = null;
+  }
+
+  // Does:  Starts the flush deadline unless one runs; at it, what is still queued is dropped as shutdown.
+  function wait(): void {
+    // Why: The one referenced logger timer: it keeps a waiting close() or exit alive, and only for the deadline.
+    deadline ??= setTimeout(() => {
+      deadline = null;
+      queue.dropQueued();
+      // Why: A batch still in flight keeps the queue busy until it settles; only the wait ends here.
+      if (queue.idle()) {
+        becameIdle();
+      } else {
+        endWait();
+      }
+    }, resolved.flushTimeoutMs);
+  }
+
+  function waitAtExit(): void {
+    count('log.exit_wait', runner === null ? 'stdout' : 'sink');
+    wait();
+  }
+
   return {
-    enqueue: (line, reserve) => queue.enqueue(line, reserve),
+    enqueue(line, reserve) {
+      const queued = queue.enqueue(line, reserve);
+      if (queued && !busy) {
+        busy = true;
+        holdAtExit(waitAtExit);
+      }
+      return queued;
+    },
     counts: () => queue.counts(runner === null ? pendingMs() : runner.pendingMs()),
-    close(timeoutMs) {
+    close() {
       if (closing !== null) {
         return closing;
       }
       queue.close();
+      // Why: close() waits for the queue itself, under the deadline an exit flush may have started already.
+      releaseAtExit(waitAtExit);
       closing = queue.idle()
         ? Promise.resolve()
         : new Promise<void>((resolve) => {
-            // Why: The one referenced logger timer: it keeps a waiting close() alive, and only for the deadline.
-            const deadline = setTimeout(() => {
-              finished = null;
-              queue.dropQueued();
-              resolve();
-            }, timeoutMs);
-            finished = () => {
-              finished = null;
-              clearTimeout(deadline);
-              resolve();
-            };
+            finished = resolve;
+            wait();
           });
       return closing;
     },

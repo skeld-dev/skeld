@@ -49,6 +49,10 @@ export function createQueue(flush: () => void, onRecovered: () => void): Queue {
   let lost = false;
 
   function drop(reason: DropReason, records: number): void {
+    // Why: The flush deadline drops whatever is queued, often nothing, and dropping nothing is no loss to report.
+    if (records === 0) {
+      return;
+    }
     dropped[reason] += records;
     lost = true;
     for (let index = 0; index < records; index++) {
@@ -66,7 +70,7 @@ export function createQueue(flush: () => void, onRecovered: () => void): Queue {
       return;
     }
     armed = true;
-    // Why: An unreferenced trigger never keeps a finished process alive; a waiting close() holds the loop instead.
+    // Why: An unreferenced trigger never keeps a finished process alive; the flush deadline holds the loop instead.
     setTimeout(fire, FLUSH_MS).unref();
   }
 

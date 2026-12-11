@@ -16,6 +16,7 @@ import type { EngineRuntime } from './types.ts';
 import { writeErrorBody } from './wire.ts';
 
 const FRAMING_MESSAGES = {
+  'missing-host': 'Request has no Host header',
   'duplicate-host': 'Request has more than one Host header',
   'duplicate-authorization': 'Request has more than one Authorization header',
   'duplicate-content-type': 'Request has more than one Content-Type header',
@@ -56,7 +57,7 @@ export function preRoute(
     return null;
   }
   const framing = start('req.preroute.framing');
-  const fault = checkFraming(req.rawHeaders);
+  const fault = checkFraming(req.rawHeaders, req.httpVersion === '1.1');
   end(framing);
   if (fault !== null) {
     event('refuse.framing', fault);

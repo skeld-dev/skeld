@@ -6,6 +6,7 @@ import type { AddressInfo, Socket } from 'node:net';
 import { getSystemErrorMessage } from 'node:util';
 import { end, event, listening, start, track } from '#diag';
 import { BootError } from './boot-error.ts';
+import { admitRequest, answerParserFault } from './connection.ts';
 import { KEEP_ALIVE_TIMEOUT_BUFFER_MS } from './options.ts';
 import type { HttpServerHandle, ListeningAddress, ResolvedServerOptions } from './types.ts';
 
@@ -57,6 +58,13 @@ function closeIfStalled(socket: Socket): void {
 
 export function createHttpServer(options: ResolvedServerOptions, onRequest: RequestListener): HttpServerHandle {
   const { sendTimeoutMs } = options;
+  const dispatch: RequestListener = (request, response) => {
+    // Why: Node refreshes this timer on every read and on every write that progresses, so only a stall expires it.
+    request.socket.setTimeout(sendTimeoutMs);
+    // Why: A response listener replaces Node's destroy on timeout, which would cut a handler that outlasts the timer.
+    response.on('timeout', closeIfStalled);
+    onRequest(request, response);
+  };
   const server = createServer(
     {
       requestTimeout: options.requestTimeout,
@@ -66,15 +74,13 @@ export function createHttpServer(options: ResolvedServerOptions, onRequest: Requ
       keepAliveTimeoutBuffer: KEEP_ALIVE_TIMEOUT_BUFFER_MS,
       maxHeaderSize: options.maxHeaderSize,
       insecureHTTPParser: false,
+      // Why: Node would answer a missing Host ahead of responses still owed; the framing check answers it in turn.
+      requireHostHeader: false,
     },
-    (request, response) => {
-      // Why: Node refreshes this timer on every read and on every write that progresses, so only a stall expires it.
-      request.socket.setTimeout(sendTimeoutMs);
-      // Why: A response listener replaces Node's destroy on timeout, which would cut a handler that outlasts the timer.
-      response.on('timeout', closeIfStalled);
-      onRequest(request, response);
-    },
+    (request, response) => admitRequest(request, response, dispatch, options.headersTimeout),
   );
+  // Why: Node's own reply to a parser fault would go out ahead of a response still owed (RFC 9112 section 9.3.2).
+  server.on('clientError', answerParserFault);
   // Why: The socket timer is armed per request, so a connection awaiting its headers is left to headersTimeout.
   server.timeout = 0;
   server.maxConnections = options.maxConnections;

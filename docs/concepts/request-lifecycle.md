@@ -21,18 +21,19 @@ Validation happens before a normal handler receives input. Serialization happens
 
 ## Where the normal path stops
 
-| Condition                                                      | Consequence                                                                          |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Node rejects HTTP framing before the engine receives a request | Node owns the response; engine headers and records are not universally available     |
-| No route matches                                               | Framework 404; no route handler                                                      |
-| CORS preflight                                                 | Handled before route hooks; it does not run the route handler                        |
-| Cross-site check refuses                                       | Fixed 403 before application hooks or error handlers                                 |
-| Body or schema refusal                                         | Framework error response before the handler                                          |
-| Hook sends an early reply                                      | Normal downstream processing stops                                                   |
-| Handler returns an undeclared status or mismatched body        | Engine failure response; arbitrary body data is not serialized as a successful reply |
-| Handler throws                                                 | Error handling path; arbitrary thrown text does not become the public 500 body       |
-| Request deadline expires                                       | 503, signal abort, no new error hook or error handler started, late result discarded |
-| Client aborts                                                  | No guarantee a response can be delivered                                             |
+| Condition                                                                | Consequence                                                                                                                               |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Node rejects HTTP framing before the engine receives a request           | The reply is Node's own text, sent after any response still owed on the connection; it has no engine headers, no request id and no record |
+| A request arrives while another on the same connection is being answered | It waits its turn, and is not run if the connection closes first                                                                          |
+| No route matches                                                         | Framework 404; no route handler                                                                                                           |
+| CORS preflight                                                           | Handled before route hooks; it does not run the route handler                                                                             |
+| Cross-site check refuses                                                 | Fixed 403 before application hooks or error handlers                                                                                      |
+| Body or schema refusal                                                   | Framework error response before the handler                                                                                               |
+| Hook sends an early reply                                                | Normal downstream processing stops                                                                                                        |
+| Handler returns an undeclared status or mismatched body                  | Engine failure response; arbitrary body data is not serialized as a successful reply                                                      |
+| Handler throws                                                           | Error handling path; arbitrary thrown text does not become the public 500 body                                                            |
+| Request deadline expires                                                 | 503, signal abort, no new error hook or error handler started, late result discarded                                                      |
+| Client aborts                                                            | No guarantee a response can be delivered                                                                                                  |
 
 Some checks span stages. For example, a declared oversized body can condemn the connection before `onRequest`; body reading enforces the actual byte limit as data arrives. The diagram is an ordering guide, not a promise that every invalid request reaches the same hook.
 

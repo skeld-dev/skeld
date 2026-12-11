@@ -92,6 +92,9 @@ export interface LogOptions {
   readonly errorFrames?: boolean;
   /** Receives the records instead of stdout. */
   readonly sink?: LogSink;
-  /** Time `close()` waits for queued records to be written, in ms, from 1 to 2,147,483,647 (default 1,000). */
+  /**
+   * Time `close()` waits for queued records to be written, in ms, from 1 to 2,147,483,647 (default 1,000).
+   * A process that runs out of work with records queued and no `close()` waits for them the same way.
+   */
   readonly flushTimeoutMs?: number;
 }

@@ -12,7 +12,7 @@ import type { PartSchemas } from '../log/shapes.ts';
 import type { Classified, Logger, RequestPart } from '../log/types.ts';
 import type { RawCookies } from '../server/types.ts';
 import { type BodyOutcome, declaresOverLimit, readRouteBody } from './body.ts';
-import { stageBodyRefusal, stopRefusedPipeline } from './body-refusal.ts';
+import { stageBodyRefusal } from './body-refusal.ts';
 import { clientAddressOf } from './client-address.ts';
 import { rawCookiesOf } from './cookies.ts';
 import { settle, signalOf } from './deadline.ts';
@@ -225,12 +225,8 @@ function readStage(exchange: Exchange): void {
   }
 }
 
-// Does:  Handles one request event from node:http, from the refused-socket check to the first stage.
+// Does:  Handles one request the connection has dispatched, from its clock and record to the first stage.
 export function handleRequest(runtime: EngineRuntime, req: IncomingMessage, res: ServerResponse): void {
-  // Why: A request pipelined behind a refused one must never reach application code.
-  if (stopRefusedPipeline(req)) {
-    return;
-  }
   // Why: The request clock opens before pointStart so the id, log record and close listener are inside req.total.
   const diag = begin(req, res);
   const setup = start('req.start');
@@ -259,7 +255,7 @@ export function handleRequest(runtime: EngineRuntime, req: IncomingMessage, res:
   }
   const { route } = exchange;
   const { gate } = route;
-  // Why: An asynchronous gate step or onRequest hook yields to Node, which would dispatch the next pipelined request.
+  // Why: A declared over-limit body is never read, so whatever answer the hooks give must close the connection.
   if ((gate !== null || hooks.onRequest.length > 0) && route.readsBody && declaresOverLimit(req, route.bodyLimit)) {
     exchange.closeConnection = true;
     stageBodyRefusal(req);
