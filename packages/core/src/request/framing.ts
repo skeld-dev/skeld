@@ -1,4 +1,4 @@
-// Does:  Checks raw headers: Host missing or repeated, Authorization or Content-Type repeated, a coding not chunked.
+// Does:  Checks raw headers: Host missing or repeated, Authorization or Content-Type repeated, codings, Expect.
 // Holds: Only an exact 'chunked' Transfer-Encoding passes; any other coding, or a list of codings, is a fault.
 
 import type { FramingFault } from './types.ts';
@@ -8,6 +8,7 @@ export function checkFraming(rawHeaders: readonly string[], requiresHost: boolea
   let hosts = 0;
   let authorizations = 0;
   let contentTypes = 0;
+  let unmetExpectation = false;
   for (let i = 0; i + 1 < rawHeaders.length; i += 2) {
     const name = rawHeaders[i]?.toLowerCase();
     if (name === 'host') {
@@ -27,8 +28,14 @@ export function checkFraming(rawHeaders: readonly string[], requiresHost: boolea
       }
     } else if (name === 'transfer-encoding' && rawHeaders[i + 1]?.trim().toLowerCase() !== 'chunked') {
       return 'transfer-encoding';
+    } else if (name === 'expect' && rawHeaders[i + 1]?.trim().toLowerCase() !== '100-continue') {
+      // Why: 100-continue is the only expectation defined; any other may be refused 417 (RFC 9110 section 10.1.1).
+      unmetExpectation = true;
     }
   }
   // Why: An HTTP/1.1 request without Host is answered 400 (RFC 9112 section 3.2).
-  return hosts === 0 && requiresHost ? 'missing-host' : null;
+  if (hosts === 0 && requiresHost) {
+    return 'missing-host';
+  }
+  return unmetExpectation ? 'expect' : null;
 }

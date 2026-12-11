@@ -1,5 +1,5 @@
 // Does:  Checks request framing, splits the target, answers a CORS preflight and finds the route, before any hook runs.
-// Holds: A framing fault is answered 400 and the connection is closed.
+// Holds: A framing fault is answered from its row, 400 or 417 for an unmet Expect, and the connection is closed.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { count, destroyed, end, event, next, type Slot, start } from '#diag';
@@ -9,19 +9,29 @@ import type { RefusalEvent } from '../log/events.ts';
 import type { RequestLog } from '../log/shapes.ts';
 import { checkFraming } from '../request/framing.ts';
 import { splitTarget } from '../request/target.ts';
+import type { FramingFault } from '../request/types.ts';
 import type { Exchange } from './exchange.ts';
 import { pointRefused } from './points.ts';
 import { answerPreflight } from './preflight.ts';
 import type { EngineRuntime } from './types.ts';
 import { writeErrorBody } from './wire.ts';
 
-const FRAMING_MESSAGES = {
-  'missing-host': 'Request has no Host header',
-  'duplicate-host': 'Request has more than one Host header',
-  'duplicate-authorization': 'Request has more than one Authorization header',
-  'duplicate-content-type': 'Request has more than one Content-Type header',
-  'transfer-encoding': 'Transfer-Encoding must be chunked',
-} as const;
+const FRAMING_MESSAGES: { readonly [F in FramingFault]: ErrorBody } = Object.freeze({
+  'missing-host': { status: 400, code: 'BAD_REQUEST', message: 'Request has no Host header' },
+  'duplicate-host': { status: 400, code: 'BAD_REQUEST', message: 'Request has more than one Host header' },
+  'duplicate-authorization': {
+    status: 400,
+    code: 'BAD_REQUEST',
+    message: 'Request has more than one Authorization header',
+  },
+  'duplicate-content-type': {
+    status: 400,
+    code: 'BAD_REQUEST',
+    message: 'Request has more than one Content-Type header',
+  },
+  'transfer-encoding': { status: 400, code: 'BAD_REQUEST', message: 'Transfer-Encoding must be chunked' },
+  expect: { status: 417, code: 'EXPECTATION_FAILED', message: 'Expect must be 100-continue' },
+});
 
 // Does:  Fires the refusal's point, then writes its error body; the reason is the framing fault, else null.
 function refuse(
@@ -62,8 +72,7 @@ export function preRoute(
   if (fault !== null) {
     event('refuse.framing', fault);
     end(stage);
-    const body: ErrorBody = { status: 400, code: 'BAD_REQUEST', message: FRAMING_MESSAGES[fault] };
-    return refuse(runtime, res, method, request, 'skeld.refuse.framing', body, fault, true);
+    return refuse(runtime, res, method, request, 'skeld.refuse.framing', FRAMING_MESSAGES[fault], fault, true);
   }
   const target = start('req.preroute.target');
   const { path, query } = splitTarget(url);

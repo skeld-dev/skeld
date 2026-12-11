@@ -6,7 +6,8 @@ export type FramingFault =
   | 'duplicate-host'
   | 'duplicate-authorization'
   | 'duplicate-content-type'
-  | 'transfer-encoding';
+  | 'transfer-encoding'
+  | 'expect';
 
 export interface ParsedTarget {
   readonly path: string;

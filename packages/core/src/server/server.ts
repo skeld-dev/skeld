@@ -102,7 +102,7 @@ export function createServer(options: ServerOptions = {}): Server {
     const gates = { gated: gate !== null, bound: bindRoutes(gate, root, resolved) };
     const built = buildRuntime(root, resolved, trustProxy, run.closing, log, gates);
     runtime = built;
-    handle = createHttpServer(resolved, (req, res) => handleRequest(built, req, res));
+    handle = createHttpServer(resolved, log, (req, res) => handleRequest(built, req, res));
     return handle.listen(host, port, root.disposal.abort.signal);
   }
 

@@ -219,14 +219,18 @@ function readStage(exchange: Exchange): void {
   const outcome = readRouteBody(req, route.bodyLimit, (value: BodyOutcome) => bodyRead(exchange, value));
   if (typeof outcome === 'function') {
     exchange.cancelRead = outcome;
+    // Why: The 100 goes out once the body is wanted; HTTP/1.0 must ignore the expectation (RFC 9110 section 10.1.1).
+    if (req.httpVersion === '1.1' && req.headers.expect !== undefined) {
+      exchange.res.writeContinue();
+    }
     exchange.runtime.deadlines.wait(exchange);
   } else {
     bodyRead(exchange, outcome);
   }
 }
 
-// Does:  Handles one request the connection has dispatched, from its clock and record to the first stage.
-export function handleRequest(runtime: EngineRuntime, req: IncomingMessage, res: ServerResponse): void {
+// Does:  Handles one request the connection has dispatched up to its first wait; null when it was answered unrouted.
+export function handleRequest(runtime: EngineRuntime, req: IncomingMessage, res: ServerResponse): Exchange | null {
   // Why: The request clock opens before pointStart so the id, log record and close listener are inside req.total.
   const diag = begin(req, res);
   const setup = start('req.start');
@@ -235,7 +239,7 @@ export function handleRequest(runtime: EngineRuntime, req: IncomingMessage, res:
   const exchange = preRoute(runtime, req, res, diag, request);
   if (exchange === null) {
     leave(diag);
-    return;
+    return null;
   }
   routed(exchange.route.info);
   pointRouted(request, exchange.route);
@@ -247,7 +251,7 @@ export function handleRequest(runtime: EngineRuntime, req: IncomingMessage, res:
     if (refused !== null) {
       refuseCrossSite(exchange, refused);
       leave(diag);
-      return;
+      return exchange;
     }
   }
   if (hooks.onResponse.length > 0) {
@@ -266,6 +270,7 @@ export function handleRequest(runtime: EngineRuntime, req: IncomingMessage, res:
     identifyStage(exchange, gate, () => requestStage(exchange));
   }
   leave(diag);
+  return exchange;
 }
 
 function requestStage(exchange: Exchange): void {

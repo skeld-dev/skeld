@@ -8,7 +8,7 @@ import type { CorsGrant } from '../cors/grant.ts';
 import { finishHead } from './head.ts';
 import type { EngineRuntime, RouteRuntime } from './types.ts';
 
-const JSON_CONTENT_TYPE = 'application/json; charset=utf-8';
+export const JSON_CONTENT_TYPE = 'application/json; charset=utf-8';
 
 export const INTERNAL_BODY: ErrorBody = { status: 500, code: 'INTERNAL', message: 'Internal Server Error' };
 export const CROSS_ORIGIN_BODY: ErrorBody = {

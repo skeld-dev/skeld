@@ -19,17 +19,21 @@ An error from a schema builder can occur before `listen()`. A plugin can also fa
 
 ## The request never reaches the handler
 
-| Response                     | Likely boundary                       | What to inspect                                                                             |
-| ---------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 400 `VALIDATION`             | Request schema                        | `details` paths, declared fields, JSON types, duplicate declared cookies                    |
-| 400 `BAD_REQUEST`            | Parsing or structural refusal         | JSON syntax, nesting, forbidden object keys, and a missing or repeated `Host` header        |
-| 400 with no body             | Node's HTTP parser                    | Bytes that are not HTTP; requests sent before them on the connection were answered first    |
-| No response                  | A connection that was closing         | A request sent behind a `connection: close` response; resend it on a new connection         |
-| 403 `CROSS_ORIGIN`           | Cross-site check or refused preflight | Actual `Origin`, `Sec-Fetch-Site`, `publicOrigin`, and the route's policy                   |
-| 404 `NOT_FOUND`              | Routing                               | Method, path, scope prefix, and whether an OPTIONS request is really a configured preflight |
-| 413 `PAYLOAD_TOO_LARGE`      | Body cap                              | Schema-derived limit as well as configured `bodyLimit`                                      |
-| 415 `UNSUPPORTED_MEDIA_TYPE` | Body media type                       | The route's JSON body and request `Content-Type`                                            |
-| 503 `TIMEOUT`                | Request deadline                      | Slow body upload, hooks, downstream work, and cancellation behavior                         |
+| Response                               | Likely boundary                       | What to inspect                                                                             |
+| -------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 400 `VALIDATION`                       | Request schema                        | `details` paths, declared fields, JSON types, duplicate declared cookies                    |
+| 400 `BAD_REQUEST`                      | Parsing or structural refusal         | JSON syntax, nesting, forbidden object keys, and a missing or repeated `Host` header        |
+| 400 `BAD_REQUEST`, `Malformed request` | HTTP parser                           | Bytes that are not HTTP; requests sent before them on the connection were answered first    |
+| 408 `REQUEST_TIMEOUT`                  | Request clock                         | Headers slower than `headersTimeout`, or a request slower than `requestTimeout`             |
+| 417 `EXPECTATION_FAILED`               | `Expect` header                       | Any `Expect` value other than `100-continue`; remove it or send `100-continue`              |
+| 431 `HEADERS_TOO_LARGE`                | HTTP parser                           | Header section larger than `maxHeaderSize`                                                  |
+| 501 `NOT_IMPLEMENTED`                  | `CONNECT` request                     | A client or proxy trying to open a tunnel; the server never tunnels                         |
+| No response                            | A connection that was closing         | A request sent behind a `connection: close` response; resend it on a new connection         |
+| 403 `CROSS_ORIGIN`                     | Cross-site check or refused preflight | Actual `Origin`, `Sec-Fetch-Site`, `publicOrigin`, and the route's policy                   |
+| 404 `NOT_FOUND`                        | Routing                               | Method, path, scope prefix, and whether an OPTIONS request is really a configured preflight |
+| 413 `PAYLOAD_TOO_LARGE`                | Body cap                              | Schema-derived limit as well as configured `bodyLimit`; chunk extensions over Node's limit  |
+| 415 `UNSUPPORTED_MEDIA_TYPE`           | Body media type                       | The route's JSON body and request `Content-Type`                                            |
+| 503 `TIMEOUT`                          | Request deadline                      | Slow body upload, hooks, downstream work, and cancellation behavior                         |
 
 Inspect these headers locally while debugging; do not dump arbitrary headers or request bodies into production logs. A 403 browser failure is not automatically a CORS configuration problem: reading a response and admitting a mutation are separate policies.
 

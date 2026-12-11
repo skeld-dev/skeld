@@ -22,7 +22,7 @@ export interface Empty {
 }
 ```
 
-Source: `packages/core/src/contract/types.ts:157`
+Source: `packages/core/src/contract/types.ts:161`
 
 ## EngineErrorCode
 
@@ -35,6 +35,10 @@ export type EngineErrorCode =
   | 'NOT_FOUND'
   | 'PAYLOAD_TOO_LARGE'
   | 'URI_TOO_LONG'
+  | 'HEADERS_TOO_LARGE'
+  | 'REQUEST_TIMEOUT'
+  | 'EXPECTATION_FAILED'
+  | 'NOT_IMPLEMENTED'
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'TIMEOUT'
   | 'CROSS_ORIGIN'

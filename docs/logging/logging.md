@@ -14,11 +14,11 @@ A skeld server writes structured records as JSON lines to stdout, or hands them 
 
 - `skeld.server.listening` and `skeld.server.closed`, or on a worker `skeld.worker.started` and `skeld.worker.closed`;
 - the engine's error records, `skeld.request.error` and `skeld.hook.error`;
-- the `security` refusals at `warn`: framing, path, parameter length, body limit, body depth, forbidden key, cross-site and preflight;
+- the `security` refusals at `warn`: bytes that do not parse as HTTP and `CONNECT`, framing, path, parameter length, body limit, body depth, forbidden key, cross-site and preflight;
 - `skeld.log.dropped`, `skeld.log.suppressed` and `skeld.config.public_origin` when they occur;
 - every author call at `info` and above.
 
-It does not write the access record, the `info` refusals (validation, not found, media type, invalid JSON), inbound correlation headers, the client's address, or any error text beyond a recognised class name and code.
+It does not write the access record, the `info` refusals (request timeout, validation, not found, media type, invalid JSON), inbound correlation headers, the client's address, or any error text beyond a recognised class name and code.
 
 `log: false` writes no record and makes no sink call; every logger method returns at once and `logStats()` returns zeros. Request ids and the `x-request-id` header stay.
 

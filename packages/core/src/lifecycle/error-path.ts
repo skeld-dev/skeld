@@ -11,7 +11,7 @@ import type { RefusalEvent } from '../log/events.ts';
 import { CHAIN_MAX } from '../log/limits.ts';
 import type { ErrorContext } from '../server/types.ts';
 import { stageBodyRefusal } from './body-refusal.ts';
-import { settle, timeoutReason } from './deadline.ts';
+import { settle, signalOf, timeoutReason } from './deadline.ts';
 import { collectCookies } from './cookies.ts';
 import { faultOf } from './engine-fault.ts';
 import { releaseGrant } from './grant.ts';
@@ -295,6 +295,28 @@ export function expire(exchange: Exchange): void {
     const written = matched ? TIMEOUT_BODY : INTERNAL_BODY;
     pointErrorWritten(exchange, failure, written.status, written.code);
   }
+  leave(exchange.diag);
+}
+
+// Does:  Answers a request whose own bytes the parser refused or let run out of time; no hook or handler runs.
+// Holds: Called only for a running request with no head sent; afterwards its signal is aborted and any reply dropped.
+export function refuseFaulty(exchange: Exchange, refusal: RefusalEvent, body: ErrorBody, reason: string | null): void {
+  const { runtime } = exchange;
+  resume(exchange.diag);
+  settle(exchange, 'written');
+  signalOf(exchange);
+  exchange.abort?.abort();
+  const { cancelRead } = exchange;
+  if (cancelRead !== null) {
+    exchange.cancelRead = null;
+    cancelRead();
+  }
+  end(exchange.child);
+  exchange.child = 0;
+  end(exchange.stage);
+  pointRefused(runtime.log, exchange.log, refusal, body.status, body.code, reason);
+  exchange.closeConnection = true;
+  writeErrorBody(runtime, exchange.res, exchange.log.id, exchange.method, body, true, null, exchange.cors);
   leave(exchange.diag);
 }
 

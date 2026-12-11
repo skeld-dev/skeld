@@ -1,41 +1,49 @@
-// Does:  Keeps one request in hand per connection: later ones wait, and a parser fault's reply waits behind them.
+// Does:  Keeps one request in hand per connection: later ones wait, and a refusal's reply waits behind them.
 // Holds: A request is dispatched only after the response before it has closed and while the connection can be written.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { event } from '#diag';
 import { closeInStages } from '../lifecycle/body-refusal.ts';
+import { refuseFaulty } from '../lifecycle/error-path.ts';
+import type { Exchange } from '../lifecycle/exchange.ts';
+import type { ServerLog } from '../log/shapes.ts';
+import { checkFraming } from '../request/framing.ts';
+import {
+  dropReply,
+  type ParserKind,
+  type ParserReply,
+  type ParserTable,
+  parserKind,
+  recordReply,
+  sendReply,
+} from './parser-reply.ts';
 
-type Dispatch = (req: IncomingMessage, res: ServerResponse) => void;
+export type Dispatch = (req: IncomingMessage, res: ServerResponse) => Exchange | null;
 type Pending = readonly [IncomingMessage, ServerResponse];
+type InHand = readonly [IncomingMessage, ServerResponse, Exchange | null];
+
+// Does:  What every connection of one server shares: the dispatch, the head clock, the reply table and the log.
+export interface ConnectionServer {
+  readonly dispatch: Dispatch;
+  readonly headersTimeout: number;
+  readonly table: ParserTable;
+  readonly log: ServerLog;
+}
 
 interface ConnectionRecord {
-  inHand: Pending | null;
+  readonly server: ConnectionServer;
+  inHand: InHand | null;
   readonly waiting: Pending[];
-  // Does:  The parser fault's reply, sent once every response owed before the fault has closed.
-  reply: string | null;
+  // Does:  How the connection ends once every response owed before the fault has closed: a refusal's reply, or none.
+  reply: ParserReply | null;
   paused: boolean;
   // Does:  The message whose request clock Node ran out while reading was stopped: its request, or true for a head.
   cut: IncomingMessage | boolean;
   headTimer: ReturnType<typeof setTimeout> | null;
-  readonly headersTimeout: number;
 }
 
 const records = new WeakMap<Duplex, ConnectionRecord>();
-
-// Does:  Returns Node's own reply to a parser fault, byte for byte.
-function replyFor(code: string): string {
-  switch (code) {
-    case 'HPE_HEADER_OVERFLOW':
-      return 'HTTP/1.1 431 Request Header Fields Too Large\r\nConnection: close\r\n\r\n';
-    case 'HPE_CHUNK_EXTENSIONS_OVERFLOW':
-      return 'HTTP/1.1 413 Payload Too Large\r\nConnection: close\r\n\r\n';
-    case 'ERR_HTTP_REQUEST_TIMEOUT':
-      return 'HTTP/1.1 408 Request Timeout\r\nConnection: close\r\n\r\n';
-    default:
-      return 'HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n';
-  }
-}
 
 function pauseReading(record: ConnectionRecord, socket: Duplex): void {
   record.paused = true;
@@ -48,7 +56,7 @@ function resumeReading(record: ConnectionRecord, socket: Duplex): void {
     socket.resume();
     if (record.cut === true) {
       // Why: Node's sweep reports a message's expiry once, so the head it cut gets its clock again from here.
-      record.headTimer = setTimeout(headExpired, record.headersTimeout, record, socket).unref();
+      record.headTimer = setTimeout(headExpired, record.server.headersTimeout, record, socket).unref();
     }
   }
 }
@@ -58,7 +66,8 @@ function headExpired(record: ConnectionRecord, socket: Duplex): void {
   record.headTimer = null;
   if (record.cut === true && socket.writable) {
     record.cut = false;
-    answerParserFault(Object.assign(new Error('Request timeout'), { code: 'ERR_HTTP_REQUEST_TIMEOUT' }), socket);
+    const timeout = Object.assign(new Error('Request timeout'), { code: 'ERR_HTTP_REQUEST_TIMEOUT' });
+    answerParserFault(timeout, socket, record.server);
   }
 }
 
@@ -69,14 +78,13 @@ function stopHeadTimer(record: ConnectionRecord): void {
   }
 }
 
-function run(record: ConnectionRecord, req: IncomingMessage, res: ServerResponse, dispatch: Dispatch): void {
-  record.inHand = [req, res];
-  res.once('close', () => next(record, req, dispatch));
-  dispatch(req, res);
+function run(record: ConnectionRecord, req: IncomingMessage, res: ServerResponse): void {
+  res.once('close', () => next(record, req));
+  record.inHand = [req, res, record.server.dispatch(req, res)];
 }
 
 // Does:  Moves the connection on once the response in hand has closed: next request, held reply, reading or a close.
-function next(record: ConnectionRecord, answered: IncomingMessage, dispatch: Dispatch): void {
+function next(record: ConnectionRecord, answered: IncomingMessage): void {
   const { socket } = answered;
   record.inHand = null;
   // Why: After a close response no further request on the connection is processed (RFC 9112 section 9.6).
@@ -84,6 +92,9 @@ function next(record: ConnectionRecord, answered: IncomingMessage, dispatch: Dis
     if (record.waiting.length > 0) {
       event('refuse.unserved', record.waiting.length);
       record.waiting.length = 0;
+    }
+    if (record.reply !== null) {
+      dropReply(record.server.log, record.reply);
     }
     return;
   }
@@ -97,14 +108,14 @@ function next(record: ConnectionRecord, answered: IncomingMessage, dispatch: Dis
   }
   const following = record.waiting.shift();
   if (following !== undefined) {
-    run(record, following[0], following[1], dispatch);
+    run(record, following[0], following[1]);
     if (record.waiting.length === 0) {
       resumeReading(record, socket);
     }
     return;
   }
   if (record.reply !== null) {
-    socket.write(record.reply);
+    sendReply(socket, record.server.log, record.reply);
     closeInStages(socket);
     return;
   }
@@ -112,23 +123,18 @@ function next(record: ConnectionRecord, answered: IncomingMessage, dispatch: Dis
 }
 
 // Does:  Takes a request Node has parsed: dispatches it, queues it behind the one in hand, or drops it after a close.
-export function admitRequest(
-  req: IncomingMessage,
-  res: ServerResponse,
-  dispatch: Dispatch,
-  headersTimeout: number,
-): void {
+export function admitRequest(req: IncomingMessage, res: ServerResponse, server: ConnectionServer): void {
   const { socket } = req;
   let record = records.get(socket);
   if (record === undefined) {
     const created: ConnectionRecord = {
+      server,
       inHand: null,
       waiting: [],
       reply: null,
       paused: false,
       cut: false,
       headTimer: null,
-      headersTimeout,
     };
     // Why: Node resumes a socket by itself when a body is read, so reading stopped here is stopped again.
     socket.on('resume', () => {
@@ -156,12 +162,33 @@ export function admitRequest(
     pauseReading(record, socket);
     return;
   }
-  run(record, req, res, dispatch);
+  run(record, req, res);
 }
 
-// Does:  Answers a parser fault: Node's reply at once when nothing is in hand, else after the responses owed before it.
+// Does:  Holds a refusal's reply until the responses owed before it have closed, and stops reading meanwhile.
+function holdReply(record: ConnectionRecord, socket: Duplex, kind: ParserKind): void {
+  const { table, log } = record.server;
+  record.reply = recordReply(table[kind], log, socket);
+  pauseReading(record, socket);
+}
+
+// Does:  Answers the faulty request in hand through its exchange while its kind has a row and no head is sent.
+function refuseInHand(record: ConnectionRecord, inHand: InHand, kind: ParserKind, error: Error): void {
+  const [req, res, exchange] = inHand;
+  const row = record.server.table[kind];
+  if (row === null || exchange === null || exchange.state !== 'running' || res.headersSent) {
+    req.socket.destroy(error);
+    return;
+  }
+  // Why: The connection ends with this refusal, so a byte read now would only reach a parser no one answers.
+  pauseReading(record, req.socket);
+  refuseFaulty(exchange, row.event, row.body, row.reason);
+  closeInStages(req.socket);
+}
+
+// Does:  Answers a parser fault: its reply at once when nothing is in hand, else after the responses owed before it.
 // Holds: A reply is never written ahead of a response owed to a request received before the fault.
-export function answerParserFault(error: Error, socket: Duplex): void {
+export function answerParserFault(error: Error, socket: Duplex, server: ConnectionServer): void {
   const code = 'code' in error && typeof error.code === 'string' ? error.code : '';
   if (!(code.startsWith('HPE_') || code === 'ERR_HTTP_REQUEST_TIMEOUT') || !socket.writable) {
     socket.destroy(error);
@@ -178,10 +205,10 @@ export function answerParserFault(error: Error, socket: Duplex): void {
     record.cut = newest !== null && !newest[0].complete ? newest[0] : true;
     return;
   }
-  event('refuse.parser', code);
-  const reply = replyFor(code);
+  const kind = parserKind(code);
+  event('refuse.parser', kind);
   if (record === undefined || record.inHand === null) {
-    socket.write(reply);
+    sendReply(socket, server.log, recordReply(server.table[kind], server.log, socket));
     socket.destroy(error);
     return;
   }
@@ -190,16 +217,33 @@ export function answerParserFault(error: Error, socket: Duplex): void {
   // Why: A request still incomplete when the fault came is the faulty message itself.
   if (!newest[0].complete) {
     if (newest === inHand) {
-      if (!inHand[1].headersSent) {
-        socket.write(reply);
-      }
-      socket.destroy(error);
+      refuseInHand(record, inHand, kind, error);
       return;
     }
     waiting.pop();
     event('refuse.unserved', 1);
   }
-  record.reply = reply;
   // Why: A parse error is answered 400 and the connection closed (RFC 9112 section 2.2), once owed responses are out.
-  pauseReading(record, socket);
+  holdReply(record, socket, kind);
+}
+
+// Does:  Answers a CONNECT, which core never tunnels: 501, or 400 for a framing fault, in turn like a parser fault.
+// Holds: Of the request only its raw headers and version are read, and only to name the kind.
+export function refuseConnect(request: IncomingMessage, server: ConnectionServer): void {
+  const { socket } = request;
+  // Why: After a close response no further request on the connection is processed (RFC 9112 section 9.6).
+  if (!socket.writable) {
+    event('refuse.unserved', 1);
+    return;
+  }
+  const fault = checkFraming(request.rawHeaders, request.httpVersion === '1.1');
+  const kind: ParserKind = fault === null || fault === 'expect' ? 'connect' : 'malformed';
+  event('refuse.parser', kind);
+  const record = records.get(socket);
+  if (record === undefined || record.inHand === null) {
+    sendReply(socket, server.log, recordReply(server.table[kind], server.log, socket));
+    closeInStages(socket);
+    return;
+  }
+  holdReply(record, socket, kind);
 }

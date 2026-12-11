@@ -269,9 +269,12 @@ const cases: Case[] = [
           `GET /ok HTTP/1.1\r\nhost: a.example\r\nx-request-id: ${inbound}\r\nx-big: ${'h'.repeat(20_000)}\r\n\r\n`,
       ),
     ],
-    expected: [],
-    unanswered: 3,
-    statuses: [400, 400, 431],
+    events: ['skeld.refuse.parse', 'skeld.refuse.parse', 'skeld.refuse.parse'],
+    expected: [
+      { status: 400, outcome: 'completed' },
+      { status: 400, outcome: 'completed' },
+      { status: 431, outcome: 'completed' },
+    ],
   },
 ];
 
