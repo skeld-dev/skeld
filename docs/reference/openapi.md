@@ -63,23 +63,24 @@ Any other combination refuses `INVALID_SECURITY` at `routes.<name>.security`. No
 
 ## Routes and HTTP
 
-| Contract                                                                                     | Document                                                                                                                                                                   |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`, `POST`, `PUT`, `PATCH`, `DELETE`                                                      | The lower-case operation under its path; no implicit `HEAD` or `OPTIONS`                                                                                                   |
-| `:name` segment                                                                              | `{name}` and a required path parameter, its optional wrapper unwrapped                                                                                                     |
-| `*` segment, or `{` or `}` in a segment                                                      | `UNSUPPORTED_PATH`                                                                                                                                                         |
-| Same method and path, or the same path with other parameter names (`/a/{id}` and `/a/{key}`) | `COLLISION`; the same path with other methods and the same names is one path item                                                                                          |
-| Repeated operation ID                                                                        | `COLLISION`                                                                                                                                                                |
-| `params`, `headers` property                                                                 | `style: simple`; a header is required unless optional                                                                                                                      |
-| `query` property                                                                             | `style: form`, `explode: true`; required unless optional; an array of scalars is repeated keys                                                                             |
-| `cookies` property                                                                           | `content: text/plain` with `{ type: string }`, and `x-skeld-valueSchema`                                                                                                   |
-| `accept`, `content-type`, `authorization` header                                             | Omitted, with `RESERVED_HEADER`                                                                                                                                            |
-| `minProperties` on a parameter object                                                        | `x-skeld-parameterConstraints`; no object-level `additionalProperties` on parameters                                                                                       |
-| `body`                                                                                       | `requestBody` with `required: true`, the outer `t.optional` unwrapped; `application/json`, and `text/plain` with the string and string-literal branches when there are any |
-| No `body`                                                                                    | No `requestBody`                                                                                                                                                           |
-| Response schema                                                                              | `application/json` content, read as a response; an outer `t.optional` unwrapped, as core serves it                                                                         |
-| `null` response, 204, 304                                                                    | A description and no content                                                                                                                                               |
-| Undeclared status, engine error, hook response                                               | Not documented                                                                                                                                                             |
+| Contract                                                                                     | Document                                                                                                                                 |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`, `POST`, `PUT`, `PATCH`, `DELETE`                                                      | The lower-case operation under its path; no implicit `HEAD` or `OPTIONS`                                                                 |
+| `:name` segment                                                                              | `{name}` and a required path parameter, its optional wrapper unwrapped                                                                   |
+| `*` segment, or `{` or `}` in a segment                                                      | `UNSUPPORTED_PATH`                                                                                                                       |
+| Same method and path, or the same path with other parameter names (`/a/{id}` and `/a/{key}`) | `COLLISION`; the same path with other methods and the same names is one path item                                                        |
+| Repeated operation ID                                                                        | `COLLISION`                                                                                                                              |
+| `params`, `headers` property                                                                 | `style: simple`; a header is required unless optional                                                                                    |
+| `query` property                                                                             | `style: form`, `explode: true`; required unless optional; an array of scalars is repeated keys                                           |
+| `cookies` property                                                                           | `content: text/plain` with `{ type: string }`, and `x-skeld-valueSchema`                                                                 |
+| `accept`, `content-type`, `authorization` header                                             | Omitted, with `RESERVED_HEADER`                                                                                                          |
+| `minProperties` on a parameter object                                                        | `x-skeld-parameterConstraints`; no object-level `additionalProperties` on parameters                                                     |
+| `body`                                                                                       | `requestBody` with `required: true`; `application/json`, and `text/plain` with the string and string-literal branches when there are any |
+| `body` declared as an outer `t.optional`                                                     | `INVALID_CONTRACT`; `defineContract` refuses it because a declared body is always required                                               |
+| No `body`                                                                                    | No `requestBody`                                                                                                                         |
+| Response schema                                                                              | `application/json` content, read as a response; an outer `t.optional` unwrapped, as core serves it                                       |
+| `null` response, 204, 304                                                                    | A description and no content                                                                                                             |
+| Undeclared status, engine error, hook response                                               | Not documented                                                                                                                           |
 
 Parameters are listed path, query, header, cookie, each by name.
 
@@ -100,7 +101,7 @@ Parameters are listed path, query, header, cookie, each by name.
 | `t.exposed`             | The inner schema                                                                                                        | The inner schema; secrets below it are allowed                         |
 | `sensitivity`           | `x-sensitivity` (`secret`, `personal` or `public`; on a record key in `propertyNames`); a secret also `writeOnly: true` | `x-sensitivity`; a secret outside `t.exposed` refuses `INVALID_SCHEMA` |
 
-`open`, `unbounded` and exposure reasons are never written. Bounds must be finite and ordered, and counts non-negative integers, else `INVALID_SCHEMA`; an optional anywhere but a property, the outer body or the outer response schema also refuses it. Every occurrence of a shared schema is written in full where it is used. The diagnostics and extension keywords are listed in [What the document cannot say](../guides/openapi.md#what-the-document-cannot-say).
+`open`, `unbounded` and exposure reasons are never written. Bounds must be finite and ordered, and counts non-negative integers, else `INVALID_SCHEMA`; an optional anywhere but a property, the outer response schema or the outer body (which is `INVALID_CONTRACT`) also refuses it. Every occurrence of a shared schema is written in full where it is used. The diagnostics and extension keywords are listed in [What the document cannot say](../guides/openapi.md#what-the-document-cannot-say).
 
 ## Ordering
 
@@ -119,17 +120,17 @@ The limits are fixed. The output size is not capped separately.
 
 ## Errors
 
-`OpenApiError` has `name: 'OpenApiError'`, a `code` and a `location` list. The message is fixed per code. Contract locations start at the route name; option locations start at the option key, such as `['routes', 'getTask', 'operationId']`. A repeated default operation ID is located at the route; a supplied one at its `operationId`.
+`OpenApiError` has `name: 'OpenApiError'`, a `code` and a `location` list. The message is fixed per code. When `defineContract` refuses a route, `cause` is the `TypeError` it threw for that route. That is normally core's reason, which names the route, its method and path, and the rule it breaks; a getter or proxy in the declaration can throw one too. Node prints the cause under an uncaught error. Contract locations start at the route name; option locations start at the option key, such as `['routes', 'getTask', 'operationId']`. A repeated default operation ID is located at the route; a supplied one at its `operationId`.
 
-| Code               | When                                                                                                                                          | Message                                  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `INVALID_CONTRACT` | The contract is not an object, or `defineContract` refuses a route                                                                            | `Invalid contract`                       |
-| `INVALID_METADATA` | An unknown key, a wrong type, a blank title or version, a bad URL, scheme name or API-key name, an undeclared status, an empty operation ID   | `Invalid documentation metadata`         |
-| `UNSUPPORTED_PATH` | A wildcard or a literal brace in a path                                                                                                       | `Unsupported OpenAPI path`               |
-| `COLLISION`        | A repeated method and path, a renamed path parameter, a repeated operation ID                                                                 | `Conflicting OpenAPI operation`          |
-| `INVALID_SCHEMA`   | An invalid bound or node, an optional anywhere but a property, the outer body or the outer response schema, an unexposed secret in a response | `Invalid documentation schema`           |
-| `INVALID_SECURITY` | Security that contradicts the access, an undefined scheme, a scope where none is allowed, an empty or repeated OpenID Connect scope           | `Invalid documentation security`         |
-| `LIMIT_EXCEEDED`   | A limit above                                                                                                                                 | `Documentation traversal limit exceeded` |
+| Code               | When                                                                                                                                                                        | Message                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `INVALID_CONTRACT` | The contract is not an object, or `defineContract` refuses a route                                                                                                          | `Invalid contract`                       |
+| `INVALID_METADATA` | An unknown key, a wrong type, a blank title or version, a bad URL, scheme name or API-key name, an undeclared status, an empty operation ID                                 | `Invalid documentation metadata`         |
+| `UNSUPPORTED_PATH` | A wildcard or a literal brace in a path                                                                                                                                     | `Unsupported OpenAPI path`               |
+| `COLLISION`        | A repeated method and path, a renamed path parameter, a repeated operation ID                                                                                               | `Conflicting OpenAPI operation`          |
+| `INVALID_SCHEMA`   | An invalid bound or node, an optional anywhere but a property, the outer response schema or the outer body (which is `INVALID_CONTRACT`), an unexposed secret in a response | `Invalid documentation schema`           |
+| `INVALID_SECURITY` | Security that contradicts the access, an undefined scheme, a scope where none is allowed, an empty or repeated OpenID Connect scope                                         | `Invalid documentation security`         |
+| `LIMIT_EXCEEDED`   | A limit above                                                                                                                                                               | `Documentation traversal limit exceeded` |
 
 A refused call returns no partial document.
 

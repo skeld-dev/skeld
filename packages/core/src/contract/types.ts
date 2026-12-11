@@ -47,7 +47,7 @@ export interface RouteDefinition {
    */
   readonly cookies?: ObjectSchema;
   /**
-   * The JSON body's schema; a GET route declares none.
+   * The JSON body's schema, required on every request; a GET route declares none and an outer `t.optional` is refused.
    * The route's body limit is the smaller of the configured limit and twice the largest encoding it admits plus 1,024 bytes.
    */
   readonly body?: Schema;

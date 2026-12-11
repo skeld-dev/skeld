@@ -35,15 +35,15 @@ export interface ServerOptions<A extends AccessTypes = NoAccess> {
   readonly pluginCloseTimeoutMs?: number;
   /** Time `close` waits for open connections before closing them, in ms, at most 2 147 483 647 (default 10 000). */
   readonly closeTimeoutMs?: number;
-  /** Time an idle keep-alive connection stays open, in milliseconds (default 72 000). */
+  /** Time an idle keep-alive connection stays open, in ms, at most 2 147 482 647 (default 72 000). */
   readonly keepAliveTimeout?: number;
   /**
-   * Time allowed to receive a whole request, in milliseconds (default 300 000).
+   * Time allowed to receive a whole request, in ms, at most 2 147 483 647 (default 300 000).
    * A request still arriving after it is answered 408 and its connection closed, up to a tenth of `headersTimeout` later (at least 1 s, at most 30 s).
    */
   readonly requestTimeout?: number;
   /**
-   * Time allowed to receive the request headers, in milliseconds; at most `requestTimeout` (default 60 000).
+   * Time allowed to receive the request headers, in ms, at most 2 147 483 647 and `requestTimeout` (default 60 000).
    * Headers still arriving after it are answered 408 and the connection closed, up to a tenth of it later (at least 1 s, at most 30 s).
    */
   readonly headersTimeout?: number;

@@ -255,7 +255,7 @@ function textBranches(value: unknown, walk: Walk): OpenApiSchema | null {
   if (kind === 'string' || (kind === 'literal' && typeof Reflect.get(schema, 'value') === 'string')) {
     return convert(value, walk);
   }
-  if (kind !== 'union' && kind !== 'exposed' && kind !== 'optional') {
+  if (kind !== 'union' && kind !== 'exposed') {
     return null;
   }
   visit(walk.context.budget, walk.depth, walk.at);

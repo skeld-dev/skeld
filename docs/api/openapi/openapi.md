@@ -260,10 +260,10 @@ export interface OpenApiRequestBody {
 }
 ```
 
-| Field      | Summary                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------ |
-| `required` | Whether a body must be sent: always true, as core refuses a request without one, even for an outer optional. |
-| `content`  | The body's media types.                                                                                      |
+| Field      | Summary                                                                          |
+| ---------- | -------------------------------------------------------------------------------- |
+| `required` | Whether a body must be sent: always true, as core refuses a request without one. |
+| `content`  | The body's media types.                                                          |
 
 Source: `packages/openapi/src/openapi/types.ts:184`
 

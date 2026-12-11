@@ -6,6 +6,7 @@ import type { AddressInfo, Socket } from 'node:net';
 import { getSystemErrorMessage } from 'node:util';
 import { end, event, listening, start, track } from '#diag';
 import { BootError } from './boot-error.ts';
+import { KEEP_ALIVE_TIMEOUT_BUFFER_MS } from './options.ts';
 import type { HttpServerHandle, ListeningAddress, ResolvedServerOptions } from './types.ts';
 
 const CHECKS_PER_HEADERS_TIMEOUT = 10;
@@ -13,7 +14,6 @@ const MIN_CHECKING_INTERVAL_MS = 1_000;
 const MAX_CHECKING_INTERVAL_MS = 30_000;
 // Why: Node's defaults, written so an upgrade of Node cannot move them unseen.
 const MAX_HEADERS_COUNT = 1000;
-const KEEP_ALIVE_TIMEOUT_BUFFER_MS = 1000;
 
 // Does:  Returns how often Node checks the request timeouts: a tenth of headersTimeout, from one to thirty seconds.
 // Holds: A stalled request is answered within one interval of its timeout.

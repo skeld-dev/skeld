@@ -128,7 +128,15 @@ function checkParams(route: RouteDefinition): string | null {
 }
 
 function checkBody(route: RouteDefinition): string | null {
-  return route.method === 'GET' && route.body !== undefined ? 'GET routes cannot declare a body' : null;
+  if (route.body === undefined) {
+    return null;
+  }
+  if (route.method === 'GET') {
+    return 'GET routes cannot declare a body';
+  }
+  return route.body.kind === 'optional'
+    ? 'body cannot be optional; a declared body is always required, so make properties optional inside its object'
+    : null;
 }
 
 function isDeclarableStatus(key: string): boolean {

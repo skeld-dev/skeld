@@ -145,7 +145,7 @@ export interface RouteDefinition {
 | `query`     | The query string's schema; the handler receives only the declared keys and others are ignored.                          |
 | `headers`   | The request headers' schema, with lower-case keys; the handler receives only the declared ones.                         |
 | `cookies`   | The request cookies' schema; names are case-sensitive tokens and the handler receives only the declared ones.           |
-| `body`      | The JSON body's schema; a GET route declares none.                                                                      |
+| `body`      | The JSON body's schema, required on every request; a GET route declares none and an outer `t.optional` is refused.      |
 | `responses` | The responses the route may write, by status.                                                                           |
 | `access`    | Who may call the route: `'public'`, `'optional'`, or a policy and one of its actions; required on a server with a gate. |
 

@@ -21,14 +21,14 @@ Source: `packages/openapi/src/openapi/openapi-error.ts:5`
 
 The error generation throws; `code` names the reason, `location` the route, part or key, and the message is fixed.
 
-A refused call returns no partial document.
+A refused call returns no partial document; a refused route keeps the `TypeError` `defineContract` threw as `cause`.
 
 ```ts
 export class OpenApiError extends Error {
   override readonly name = 'OpenApiError';
   readonly code: ErrorCode;
   readonly location: readonly (string | number)[];
-  constructor(code: ErrorCode, location: readonly (string | number)[]);
+  constructor(code: ErrorCode, location: readonly (string | number)[], options?: ErrorOptions);
 }
 ```
 

@@ -97,11 +97,10 @@ function requestBody(route: RouteDefinition, name: string, context: WalkContext)
     return undefined;
   }
   const at = [name, 'body'];
-  const body = unwrapOptional(route.body, context, at, 1);
-  const json = requestSchema(body.inner, context, at, body.depth);
-  const text = textSchema(body.inner, context, at, body.depth);
+  const json = requestSchema(route.body, context, at, 1);
+  const text = textSchema(route.body, context, at, 1);
   return {
-    // Why: Core answers 400 to a request without a body on a route that declares one, even an outer optional.
+    // Why: Core answers 400 to a request without a body on a route that declares one.
     required: true,
     content: {
       'application/json': { schema: json },
@@ -125,7 +124,7 @@ function responses(
         return [status, { description }];
       }
       const at = [name, 'responses', Number(status)];
-      // Why: Core serves a response declared as an outer t.optional, so the wrapper is unwrapped as for a body.
+      // Why: Core serves a response declared as an outer t.optional, so the wrapper is unwrapped.
       const response = unwrapOptional(schema, context, at, 1);
       const content = { 'application/json': { schema: responseSchema(response.inner, context, at, response.depth) } };
       return [status, { description, content }];
