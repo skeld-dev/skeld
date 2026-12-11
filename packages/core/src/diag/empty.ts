@@ -76,9 +76,12 @@ export type CountName =
   | 'point.failed'
   | 'point.closed'
   | 'log.dropped'
-  | 'log.suppressed';
+  | 'log.suppressed'
+  | 'log.exit_wait';
 export type EventName =
   | 'refuse.close'
+  | 'refuse.parser'
+  | 'refuse.unserved'
   | 'refuse.framing'
   | 'refuse.path'
   | 'refuse.param_too_long'

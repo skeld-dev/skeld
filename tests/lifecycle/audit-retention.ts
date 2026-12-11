@@ -38,7 +38,7 @@ async function retention(stage: 'handler' | 'hook', disconnect: boolean): Promis
   });
   const runtime = buildRuntime(root, options, null, () => false, log);
   const queue = runtime.deadlines.queue(options.handlerTimeoutMs);
-  const transport = createHttpServer(options, (req, res) => handleRequest(runtime, req, res));
+  const transport = createHttpServer(options, log, (req, res) => handleRequest(runtime, req, res));
   const address = await transport.listen('127.0.0.1', 0, root.disposal.abort.signal);
   const client = request(`${address.url}/pending`);
   const clientClosed = Promise.withResolvers<void>();

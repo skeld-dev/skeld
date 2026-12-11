@@ -8,7 +8,7 @@ Generate the document once, at startup or as a build step, and serve that copy. 
 npm install @skeld/openapi
 ```
 
-It needs Node 26.12 or later and `@skeld/core` `^0.4.6` as a peer dependency, and depends on nothing else. Exact signatures are in the [OpenAPI API reference](../api/openapi/openapi.md); every rule and refusal is in the [OpenAPI behavior reference](../reference/openapi.md).
+It needs Node 26.12 or later and `@skeld/core` `^0.4.7` as a peer dependency, and depends on nothing else. Exact signatures are in the [OpenAPI API reference](../api/openapi/openapi.md); every rule and refusal is in the [OpenAPI behavior reference](../reference/openapi.md).
 
 ## Generate a document
 
@@ -171,7 +171,7 @@ The document targets OpenAPI 3.1.2 with the JSON Schema 2020-12 dialect (`jsonSc
 
 ### Request facts that may surprise a client author
 
-- **A declared body is always required.** `requestBody.required` is `true` even for `t.optional(...)`: core answers 400 `/body is required` to a request with no body on a route that declares one. The outer optional is unwrapped for the schema.
+- **A declared body is always required.** `requestBody.required` is always `true`: core answers 400 `/body is required` to a request with no body on a route that declares one. A body declared with an outer `t.optional(...)` is refused by the contract check, so `createOpenApi` reports it as `INVALID_CONTRACT`; make properties optional inside the body's object instead.
 - **Query arrays repeat the key.** `?tag=a&tag=b` sends two items, and a single `?tag=a` arrives as a one-item array. An empty array cannot be sent: it is the same request as leaving the key out.
 - **Cookies are raw text.** A cookie is described with `content: text/plain` and its declared schema under `x-skeld-valueSchema`. Core does not percent-decode cookie values.
 - **Text parameters are converted by core's own grammar.** A number, boolean or such a literal in a path, query, header or cookie value is described by its logical schema; core decides which text converts.
@@ -206,7 +206,7 @@ The reasons you give core (`open`, `unbounded`, the reason of `t.exposed`) expla
 
 ## When generation refuses
 
-A refused call throws `OpenApiError` from `@skeld/openapi/openapi-error` and returns no partial document. The error has a fixed `message` per `code` and a `location`; it never repeats a value you passed or a message it caught. Contract errors are located from the route name, metadata errors from the option key:
+A refused call throws `OpenApiError` from `@skeld/openapi/openapi-error` and returns no partial document. The error has a fixed `message` per `code` and a `location`; the message never repeats a value you passed or a message it caught. When `defineContract` refuses a route, `cause` holds the `TypeError` it threw for that route, normally core's reason, such as `Route getNote (GET /notes/:id): path parameter :id has no key in params`. Node prints it under an uncaught error, and you can log `error.cause` when you catch one. Contract errors are located from the route name, metadata errors from the option key:
 
 ```ts
 import { createOpenApi } from '@skeld/openapi';

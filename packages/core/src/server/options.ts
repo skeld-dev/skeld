@@ -41,6 +41,9 @@ type LimitOption = Exclude<
 // Why: Node's timers take a 32-bit signed delay and fire after 1 ms for anything larger (TimeoutOverflowWarning).
 export const MAX_TIMER_MS = 2_147_483_647;
 
+// Why: Node arms an idle keep-alive socket for keepAliveTimeout plus this buffer, and the sum must fit a timer.
+export const KEEP_ALIVE_TIMEOUT_BUFFER_MS = 1000;
+
 // Why: Loopback unless the author names a host, so a new service is never exposed by default.
 const DEFAULT_HOST = '127.0.0.1';
 const MAX_PORT = 65_535;
@@ -73,9 +76,14 @@ export function resolveServerOptions(options: ServerOptions): ResolvedServerOpti
       pluginTimeoutMs: positiveInteger('pluginTimeoutMs', options.pluginTimeoutMs, MAX_TIMER_MS),
       pluginCloseTimeoutMs: positiveInteger('pluginCloseTimeoutMs', options.pluginCloseTimeoutMs, MAX_TIMER_MS),
       closeTimeoutMs: positiveInteger('closeTimeoutMs', options.closeTimeoutMs, MAX_TIMER_MS),
-      keepAliveTimeout: positiveInteger('keepAliveTimeout', options.keepAliveTimeout),
-      requestTimeout: positiveInteger('requestTimeout', options.requestTimeout),
-      headersTimeout: positiveInteger('headersTimeout', options.headersTimeout),
+      keepAliveTimeout: positiveInteger(
+        'keepAliveTimeout',
+        options.keepAliveTimeout,
+        MAX_TIMER_MS - KEEP_ALIVE_TIMEOUT_BUFFER_MS,
+      ),
+      // Why: Node reads both as unsigned 32-bit and wraps larger values; the cap is the one the other timers share.
+      requestTimeout: positiveInteger('requestTimeout', options.requestTimeout, MAX_TIMER_MS),
+      headersTimeout: positiveInteger('headersTimeout', options.headersTimeout, MAX_TIMER_MS),
       maxHeaderSize: positiveInteger('maxHeaderSize', options.maxHeaderSize),
       sendTimeoutMs: positiveInteger('sendTimeoutMs', options.sendTimeoutMs, MAX_TIMER_MS),
       maxConnections: positiveInteger('maxConnections', options.maxConnections),

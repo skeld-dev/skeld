@@ -24,6 +24,10 @@ Objects are closed by default. An undeclared key in a JSON request body is a 400
 
 An object declared with `{ open: '<reason>' }` accepts undeclared keys and drops them before the handler receives the value. It does not hand the handler an arbitrary property bag. Query and header roots already ignore undeclared names, so unrelated HTTP headers do not make every request fail.
 
+## Make fields optional, not the body
+
+A route that declares a body requires one: a request without it is refused with 400 `VALIDATION` and the detail `/body` `is required`. To let a caller leave fields out, wrap those properties in `t.optional` inside the object, or derive the object with `t.partial`. `t.optional` around the whole body would not make the body optional, so `defineContract` refuses it with a `TypeError`.
+
 ## Choose response fields explicitly
 
 Prefer a response allowlist derived with `t.pick`. This keeps a field added to an internal model from becoming public merely because it was not in yesterday's omit list.

@@ -47,7 +47,7 @@ export interface RouteDefinition {
    */
   readonly cookies?: ObjectSchema;
   /**
-   * The JSON body's schema; a GET route declares none.
+   * The JSON body's schema, required on every request; a GET route declares none and an outer `t.optional` is refused.
    * The route's body limit is the smaller of the configured limit and twice the largest encoding it admits plus 1,024 bytes.
    */
   readonly body?: Schema;
@@ -136,6 +136,10 @@ export type EngineErrorCode =
   | 'NOT_FOUND'
   | 'PAYLOAD_TOO_LARGE'
   | 'URI_TOO_LONG'
+  | 'HEADERS_TOO_LARGE'
+  | 'REQUEST_TIMEOUT'
+  | 'EXPECTATION_FAILED'
+  | 'NOT_IMPLEMENTED'
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'TIMEOUT'
   | 'CROSS_ORIGIN'

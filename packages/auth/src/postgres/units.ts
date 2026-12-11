@@ -26,92 +26,110 @@ type Input<K extends keyof StoreOperations> = Parameters<StoreOperations[K]>[0];
 type Output<K extends keyof StoreOperations> = Awaited<ReturnType<StoreOperations[K]>>;
 
 // Why: clock_timestamp() is read when the statement runs; now() is the transaction's start and misses a lock wait.
-const CLOCK = "pg_catalog.floor(pg_catalog.extract('epoch', pg_catalog.clock_timestamp()) * 1000)::bigint";
+const CLOCK =
+  "pg_catalog.floor(pg_catalog.extract('epoch', pg_catalog.clock_timestamp()) OPERATOR(pg_catalog.*) 1000)::bigint";
 const READ_CLOCK = `SELECT ${CLOCK} AS now`;
 
+// Why: Each function and operator is named in pg_catalog, so no schema earlier on the pool's search_path supplies one.
 const VERSION_TABLE = "SELECT pg_catalog.to_regclass('skeld_auth.schema_version') IS NOT NULL AS present";
 const VERSION = 'SELECT version FROM skeld_auth.schema_version';
 
 const SUBJECT_ENSURE =
   'INSERT INTO skeld_auth.subjects (user_id, enabled, generation) VALUES ($1, true, 1) ON CONFLICT (user_id) DO NOTHING';
-const SUBJECT_SHARE = 'SELECT enabled, generation FROM skeld_auth.subjects WHERE user_id = $1 FOR SHARE';
-const SUBJECT_UPDATE = 'SELECT enabled, generation FROM skeld_auth.subjects WHERE user_id = $1 FOR UPDATE';
+const SUBJECT_SHARE =
+  'SELECT enabled, generation FROM skeld_auth.subjects WHERE user_id OPERATOR(pg_catalog.=) $1 FOR SHARE';
+const SUBJECT_UPDATE =
+  'SELECT enabled, generation FROM skeld_auth.subjects WHERE user_id OPERATOR(pg_catalog.=) $1 FOR UPDATE';
 const SUBJECT_READ =
   `SELECT c.now, s.enabled, s.generation FROM (SELECT ${CLOCK} AS now) c ` +
-  'LEFT JOIN skeld_auth.subjects s ON s.user_id = $1';
+  'LEFT JOIN skeld_auth.subjects s ON s.user_id OPERATOR(pg_catalog.=) $1';
 const SUBJECT_DISABLE =
-  'UPDATE skeld_auth.subjects SET enabled = false, generation = generation + 1 WHERE user_id = $1 RETURNING generation';
+  'UPDATE skeld_auth.subjects SET enabled = false, generation = generation OPERATOR(pg_catalog.+) 1 ' +
+  'WHERE user_id OPERATOR(pg_catalog.=) $1 RETURNING generation';
 const SUBJECT_ENABLE =
-  'UPDATE skeld_auth.subjects SET enabled = true, generation = generation + 1 WHERE user_id = $1 RETURNING generation';
+  'UPDATE skeld_auth.subjects SET enabled = true, generation = generation OPERATOR(pg_catalog.+) 1 ' +
+  'WHERE user_id OPERATOR(pg_catalog.=) $1 RETURNING generation';
 const SUBJECT_INVALIDATE =
-  'UPDATE skeld_auth.subjects SET generation = generation + 1 WHERE user_id = $1 RETURNING generation';
+  'UPDATE skeld_auth.subjects SET generation = generation OPERATOR(pg_catalog.+) 1 ' +
+  'WHERE user_id OPERATOR(pg_catalog.=) $1 RETURNING generation';
 
 const SESSION_LOCK =
-  'SELECT user_id, created_at, absolute_expires_at, expires_at FROM skeld_auth.sessions WHERE digest = $1 FOR UPDATE';
+  'SELECT user_id, created_at, absolute_expires_at, expires_at FROM skeld_auth.sessions ' +
+  'WHERE digest OPERATOR(pg_catalog.=) $1 FOR UPDATE';
 const SESSION_READ =
   `SELECT c.now, s.user_id, s.created_at, s.last_seen_at, s.expires_at, s.absolute_expires_at FROM (SELECT ${CLOCK} ` +
-  'AS now) c LEFT JOIN skeld_auth.sessions s ON s.digest = $1 AND s.expires_at > c.now';
+  'AS now) c LEFT JOIN skeld_auth.sessions s ' +
+  'ON s.digest OPERATOR(pg_catalog.=) $1 AND s.expires_at OPERATOR(pg_catalog.>) c.now';
 const SESSION_INSERT =
   'INSERT INTO skeld_auth.sessions (digest, user_id, created_at, last_seen_at, absolute_expires_at, expires_at) ' +
   'VALUES ($1, $2, $3, $4, $5, $6)';
-const SESSION_RENEW = 'UPDATE skeld_auth.sessions SET last_seen_at = $2, expires_at = $3 WHERE digest = $1';
-const SESSION_DELETE = 'DELETE FROM skeld_auth.sessions WHERE digest = $1';
-const SESSIONS_OF_SUBJECT_DELETE = 'DELETE FROM skeld_auth.sessions WHERE user_id = $1';
+const SESSION_RENEW =
+  'UPDATE skeld_auth.sessions SET last_seen_at = $2, expires_at = $3 WHERE digest OPERATOR(pg_catalog.=) $1';
+const SESSION_DELETE = 'DELETE FROM skeld_auth.sessions WHERE digest OPERATOR(pg_catalog.=) $1';
+const SESSIONS_OF_SUBJECT_DELETE = 'DELETE FROM skeld_auth.sessions WHERE user_id OPERATOR(pg_catalog.=) $1';
 
-const KEY_LOCK = 'SELECT user_id FROM skeld_auth.api_keys WHERE key_id = $1 FOR UPDATE';
+const KEY_LOCK = 'SELECT user_id FROM skeld_auth.api_keys WHERE key_id OPERATOR(pg_catalog.=) $1 FOR UPDATE';
 const KEY_COUNT =
-  'SELECT pg_catalog.count(*) AS n FROM skeld_auth.api_keys ' +
-  'WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > $2)';
+  'SELECT pg_catalog.count(*) AS n FROM skeld_auth.api_keys WHERE user_id OPERATOR(pg_catalog.=) $1 ' +
+  'AND (expires_at IS NULL OR expires_at OPERATOR(pg_catalog.>) $2)';
 const KEY_INSERT =
   'INSERT INTO skeld_auth.api_keys (key_id, user_id, digest, name, scopes, created_at, expires_at) ' +
   'VALUES ($1, $2, $3, $4, $5, $6, $7)';
 const KEY_READ =
   `SELECT c.now, k.user_id, k.digest, k.scopes, k.expires_at, s.enabled FROM (SELECT ${CLOCK} AS now) c ` +
-  'LEFT JOIN skeld_auth.api_keys k ON k.key_id = $1 AND (k.expires_at IS NULL OR k.expires_at > c.now) ' +
-  'LEFT JOIN skeld_auth.subjects s ON s.user_id = k.user_id';
+  'LEFT JOIN skeld_auth.api_keys k ON k.key_id OPERATOR(pg_catalog.=) $1 ' +
+  'AND (k.expires_at IS NULL OR k.expires_at OPERATOR(pg_catalog.>) c.now) ' +
+  'LEFT JOIN skeld_auth.subjects s ON s.user_id OPERATOR(pg_catalog.=) k.user_id';
 const KEY_LIST =
   `SELECT c.now, k.key_id, k.name, k.scopes, k.created_at, k.expires_at FROM (SELECT ${CLOCK} AS now) c ` +
   'LEFT JOIN LATERAL (SELECT key_id, name, scopes, created_at, expires_at FROM skeld_auth.api_keys ' +
-  'WHERE user_id = $1 AND (expires_at IS NULL OR expires_at > c.now) LIMIT $2) k ON true';
-const KEY_DELETE = 'DELETE FROM skeld_auth.api_keys WHERE key_id = $1';
+  'WHERE user_id OPERATOR(pg_catalog.=) $1 AND (expires_at IS NULL OR expires_at OPERATOR(pg_catalog.>) c.now) ' +
+  'LIMIT $2) k ON true';
+const KEY_DELETE = 'DELETE FROM skeld_auth.api_keys WHERE key_id OPERATOR(pg_catalog.=) $1';
 
 const WINDOW_ENSURE =
   'INSERT INTO skeld_auth.limit_windows (key, window_start, count, expires_at) VALUES ($1, 0, 0, 0) ' +
   'ON CONFLICT (key) DO NOTHING';
-const WINDOW_LOCK = 'SELECT count, expires_at FROM skeld_auth.limit_windows WHERE key = $1 FOR UPDATE';
+const WINDOW_LOCK =
+  'SELECT count, expires_at FROM skeld_auth.limit_windows WHERE key OPERATOR(pg_catalog.=) $1 FOR UPDATE';
 const WINDOW_RESTART =
-  'UPDATE skeld_auth.limit_windows SET window_start = $2, count = 1, expires_at = $3 WHERE key = $1';
-const WINDOW_COUNT = 'UPDATE skeld_auth.limit_windows SET count = $2 WHERE key = $1';
+  'UPDATE skeld_auth.limit_windows SET window_start = $2, count = 1, expires_at = $3 ' +
+  'WHERE key OPERATOR(pg_catalog.=) $1';
+const WINDOW_COUNT = 'UPDATE skeld_auth.limit_windows SET count = $2 WHERE key OPERATOR(pg_catalog.=) $1';
 
 const ATTEMPT_INSERT =
   'INSERT INTO skeld_auth.oidc_attempts (state_digest, binding_digest, provider, nonce, verifier, return_path, ' +
   'expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7)';
 const ATTEMPT_LOCK =
   'SELECT binding_digest, provider, nonce, verifier, return_path, expires_at FROM skeld_auth.oidc_attempts ' +
-  'WHERE state_digest = $1 FOR UPDATE';
-const ATTEMPT_DELETE = 'DELETE FROM skeld_auth.oidc_attempts WHERE state_digest = $1';
+  'WHERE state_digest OPERATOR(pg_catalog.=) $1 FOR UPDATE';
+const ATTEMPT_DELETE = 'DELETE FROM skeld_auth.oidc_attempts WHERE state_digest OPERATOR(pg_catalog.=) $1';
 
 // Why: A cleanup pass never waits on a row a unit holds; a skipped row is judged again on the next pass.
 const CLEANUP: readonly (readonly [table: string, statement: string])[] = [
   [
     'sessions',
-    'DELETE FROM skeld_auth.sessions WHERE digest IN (SELECT digest FROM skeld_auth.sessions ' +
-      'WHERE expires_at <= $1 ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)',
+    'DELETE FROM skeld_auth.sessions WHERE digest OPERATOR(pg_catalog.=) ANY ' +
+      '(SELECT digest FROM skeld_auth.sessions WHERE expires_at OPERATOR(pg_catalog.<=) $1 ' +
+      'ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)',
   ],
   [
     'api_keys',
-    'DELETE FROM skeld_auth.api_keys WHERE key_id IN (SELECT key_id FROM skeld_auth.api_keys ' +
-      'WHERE expires_at <= $1 ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)',
+    'DELETE FROM skeld_auth.api_keys WHERE key_id OPERATOR(pg_catalog.=) ANY ' +
+      '(SELECT key_id FROM skeld_auth.api_keys WHERE expires_at OPERATOR(pg_catalog.<=) $1 ' +
+      'ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)',
   ],
   [
     'limit_windows',
-    'DELETE FROM skeld_auth.limit_windows WHERE key IN (SELECT key FROM skeld_auth.limit_windows ' +
-      'WHERE expires_at <= $1 ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)',
+    'DELETE FROM skeld_auth.limit_windows WHERE key OPERATOR(pg_catalog.=) ANY ' +
+      '(SELECT key FROM skeld_auth.limit_windows WHERE expires_at OPERATOR(pg_catalog.<=) $1 ' +
+      'ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)',
   ],
   [
     'oidc_attempts',
-    'DELETE FROM skeld_auth.oidc_attempts WHERE state_digest IN (SELECT state_digest FROM skeld_auth.oidc_attempts ' +
-      'WHERE expires_at <= $1 ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)',
+    'DELETE FROM skeld_auth.oidc_attempts WHERE state_digest OPERATOR(pg_catalog.=) ANY ' +
+      '(SELECT state_digest FROM skeld_auth.oidc_attempts WHERE expires_at OPERATOR(pg_catalog.<=) $1 ' +
+      'ORDER BY expires_at LIMIT $2 FOR UPDATE SKIP LOCKED)',
   ],
 ];
 
@@ -557,7 +575,7 @@ export function expiredRemove(
       if (removed >= input.limit) {
         break;
       }
-      // biome-ignore lint/performance/noAwaitInLoops: each table's bound is what the tables before it left of the limit.
+      // biome-ignore lint/performance/noAwaitInLoops: each table's bound is what earlier tables left of the limit.
       const rows = affected((await tx.query(statement, [now, input.limit - removed])).rowCount);
       removed += rows;
       for (let row = 0; row < rows; row += 1) {

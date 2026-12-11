@@ -182,7 +182,7 @@ export type OpenApiParameter =
 
 /** A request body: JSON, and plain text when the body accepts a string. */
 export interface OpenApiRequestBody {
-  /** Whether a body must be sent: always true, as core refuses a request without one, even for an outer optional. */
+  /** Whether a body must be sent: always true, as core refuses a request without one. */
   readonly required: boolean;
   /** The body's media types. */
   readonly content: {

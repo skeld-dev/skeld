@@ -10,7 +10,7 @@ export interface Empty {
 }
 ```
 
-Source: `packages/core/src/contract/types.ts:157`
+Source: `packages/core/src/contract/types.ts:161`
 
 ## OutgoingCookie
 
@@ -64,7 +64,7 @@ export interface RouteInfo {
 | `method` | The route's HTTP method.          |
 | `path`   | The route's path pattern.         |
 
-Source: `packages/core/src/contract/types.ts:162`
+Source: `packages/core/src/contract/types.ts:166`
 
 ## AccessTypes
 
@@ -846,9 +846,9 @@ export interface ServerOptions<A extends AccessTypes = NoAccess> {
 | `pluginTimeoutMs`      | Time each plugin has to settle at `listen`, in milliseconds, at most 2 147 483 647 (default 10 000).                                            |
 | `pluginCloseTimeoutMs` | Time each registered disposer has to settle, in ms, at most 2 147 483 647 (default 10 000).                                                     |
 | `closeTimeoutMs`       | Time `close` waits for open connections before closing them, in ms, at most 2 147 483 647 (default 10 000).                                     |
-| `keepAliveTimeout`     | Time an idle keep-alive connection stays open, in milliseconds (default 72 000).                                                                |
-| `requestTimeout`       | Time allowed to receive a whole request, in milliseconds (default 300 000).                                                                     |
-| `headersTimeout`       | Time allowed to receive the request headers, in milliseconds; at most `requestTimeout` (default 60 000).                                        |
+| `keepAliveTimeout`     | Time an idle keep-alive connection stays open, in ms, at most 2 147 482 647 (default 72 000).                                                   |
+| `requestTimeout`       | Time allowed to receive a whole request, in ms, at most 2 147 483 647 (default 300 000).                                                        |
+| `headersTimeout`       | Time allowed to receive the request headers, in ms, at most 2 147 483 647 and `requestTimeout` (default 60 000).                                |
 | `maxHeaderSize`        | Largest request header block accepted, in bytes; a larger one is refused with 431 (default 16 KiB).                                             |
 | `sendTimeoutMs`        | Time a response may make no progress while the peer takes none of its bytes, in ms, at most 2 147 483 647 (default 60 000).                     |
 | `maxConnections`       | Most connections open at once; one more is closed on accept, before any byte is read (default 10 000).                                          |

@@ -52,7 +52,7 @@ ASVS chapters V1, V2 and V4.
 - Text that is not well-formed Unicode is refused.
 - Responses are written by a generated serializer as JSON with a `charset`.
 - Code is generated only at startup, from your declaration.
-- A request that repeats `Host`, `Authorization` or `Content-Type` is refused.
+- An HTTP/1.1 request with no `Host`, or one that repeats `Host`, `Authorization` or `Content-Type`, is refused.
 - No forwarding header is read unless you list the proxy.
 - Outbound requests go only to addresses fixed at startup.
 
@@ -209,7 +209,7 @@ ASVS chapters V11 and V12.
 - TLS for inbound traffic: skeld serves plain HTTP, and the certificate, the protocol versions and the cipher suites belong to the terminator in front.
 - The scheme of a typed client's base URL: `http:` is accepted, so write `https:`.
 - Key management, rotation and inventory.
-- An issuer's RSA key is admitted from 2,048 bits, where the standard says RSA needs 3,072 to reach its floor; if that matters to you, use an issuer with ES256 keys.
+- An issuer's RSA key is admitted from 2,048 bits, where the standard says RSA needs 3,072 to reach its floor; if that matters to you, use an issuer with ES256 keys for bearer JWTs and, because ID Tokens are RS256 only, a sign-in provider whose RSA keys are 3,072 bits or more.
 
 ## Configuration and deployment
 

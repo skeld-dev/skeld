@@ -14,6 +14,8 @@ export const SEVERITY_NUMBER: { readonly [S in Severity]: number } = Object.free
 });
 
 export type RefusalEvent =
+  | 'skeld.refuse.parse'
+  | 'skeld.refuse.request_timeout'
   | 'skeld.refuse.framing'
   | 'skeld.refuse.path'
   | 'skeld.refuse.param_too_long'
@@ -86,6 +88,9 @@ export const EVENTS: { readonly [E in EventName]: EventSpec } = Object.freeze({
   'skeld.log.suppressed': spec(null, null),
   'skeld.request.error': spec('app', 'error'),
   'skeld.hook.error': spec('app', 'error'),
+  'skeld.refuse.parse': spec('security', 'warn'),
+  // Why: Connections opened and never used time out routinely, so this is written only at the info threshold.
+  'skeld.refuse.request_timeout': spec('security', 'info'),
   'skeld.refuse.framing': spec('security', 'warn'),
   'skeld.refuse.path': spec('security', 'warn'),
   'skeld.refuse.param_too_long': spec('security', 'warn'),

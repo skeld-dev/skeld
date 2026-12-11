@@ -23,7 +23,7 @@ const MESSAGES: { readonly [C in ErrorCode]: string } = Object.freeze({
 
 /**
  * The error generation throws; `code` names the reason, `location` the route, part or key, and the message is fixed.
- * A refused call returns no partial document.
+ * A refused call returns no partial document; a refused route keeps the `TypeError` `defineContract` threw as `cause`.
  * @example new OpenApiError('INVALID_METADATA', ['info', 'title'])
  */
 export class OpenApiError extends Error {
@@ -33,8 +33,8 @@ export class OpenApiError extends Error {
   /** Where the refused input is: route name, part and property keys, or option keys and indexes. */
   readonly location: readonly (string | number)[];
 
-  constructor(code: ErrorCode, location: readonly (string | number)[]) {
-    super(MESSAGES[code]);
+  constructor(code: ErrorCode, location: readonly (string | number)[], options?: ErrorOptions) {
+    super(MESSAGES[code], options);
     this.code = code;
     this.location = location;
   }

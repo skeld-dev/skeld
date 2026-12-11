@@ -39,7 +39,7 @@ interface DeclaredRoute {
   readonly route: RouteDefinition;
 }
 
-// Does:  Reads each route once, in name order, and checks it alone with defineContract so a refusal names it.
+// Does:  Reads each route once, in name order, and checks it alone with defineContract, keeping its TypeError as cause.
 function readContract(contract: ContractRoutes): DeclaredRoute[] {
   const given: unknown = contract;
   if (typeof given !== 'object' || given === null) {
@@ -58,7 +58,7 @@ function readContract(contract: ContractRoutes): DeclaredRoute[] {
       defineContract({ [name]: route });
     } catch (error) {
       if (error instanceof TypeError) {
-        throw new OpenApiError('INVALID_CONTRACT', [name]);
+        throw new OpenApiError('INVALID_CONTRACT', [name], { cause: error });
       }
       throw error;
     }

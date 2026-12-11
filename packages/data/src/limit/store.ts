@@ -16,9 +16,9 @@ type ChargeOutcome =
 
 const CHARGE_ROW = object({ count: integer(), wait_ms: integer() });
 
-// Why: One value per statement; pg_catalog is named so no schema earlier on search_path supplies the clock.
+// Why: One value per statement; functions and operators name pg_catalog so no schema on search_path supplies one first.
 const NOW: { readonly [E in Database['engine']]: Query } = {
-  postgres: sql`(extract(epoch from pg_catalog.statement_timestamp()) * 1000)::bigint`,
+  postgres: sql`(extract(epoch from pg_catalog.statement_timestamp()) operator(pg_catalog.*) 1000)::bigint`,
   sqlite: sql`cast(round(unixepoch('subsec') * 1000) as integer)`,
 };
 
@@ -31,11 +31,13 @@ function chargeQuery(engine: Database['engine'], key: Uint8Array, rule: CheckedR
   const ceiling = rule.max + 1;
   if (engine === 'postgres') {
     return sql`insert into skeld_data.limit_windows as w (key, count, expires_at)
-values (${key}, 1, ${now} + ${windowMs}::bigint)
+values (${key}, 1, ${now} operator(pg_catalog.+) ${windowMs}::bigint)
 on conflict (key) do update set
-  count = case when w.expires_at <= ${now} then 1 else least(w.count + 1, ${ceiling}::integer) end,
-  expires_at = case when w.expires_at <= ${now} then ${now} + ${windowMs}::bigint else w.expires_at end
-returning w.count as count, w.expires_at - ${now} as wait_ms`;
+  count = case when w.expires_at operator(pg_catalog.<=) ${now} then 1
+    else least(w.count operator(pg_catalog.+) 1, ${ceiling}::integer) end,
+  expires_at = case when w.expires_at operator(pg_catalog.<=) ${now}
+    then ${now} operator(pg_catalog.+) ${windowMs}::bigint else w.expires_at end
+returning w.count as count, w.expires_at operator(pg_catalog.-) ${now} as wait_ms`;
   }
   return sql`insert into skeld_data_limit_windows (key, count, expires_at)
 values (${key}, 1, ${now} + ${windowMs})
@@ -81,8 +83,9 @@ export async function cleanupPass(database: Database, owner: Owner): Promise<num
   const batch = BATCH[database.engine];
   const query =
     database.engine === 'postgres'
-      ? sql`delete from skeld_data.limit_windows where key in (
-  select key from skeld_data.limit_windows where expires_at <= ${now} order by expires_at limit ${batch} for update skip locked
+      ? sql`delete from skeld_data.limit_windows where key operator(pg_catalog.=) any (
+  select key from skeld_data.limit_windows where expires_at operator(pg_catalog.<=) ${now}
+  order by expires_at limit ${batch} for update skip locked
 ) returning 1 as gone`
       : sql`delete from skeld_data_limit_windows where key in (
   select key from skeld_data_limit_windows where expires_at <= ${now} order by expires_at limit ${batch}
@@ -97,7 +100,7 @@ export const INSTALL: {
   postgres: {
     schema: sql`create schema if not exists skeld_data`,
     table: sql`create unlogged table if not exists skeld_data.limit_windows (
-  key bytea primary key, count integer not null, expires_at bigint not null
+  key pg_catalog.bytea primary key, count integer not null, expires_at bigint not null
 )`,
     index: sql`create index if not exists limit_windows_expires_at on skeld_data.limit_windows (expires_at)`,
   },

@@ -1,11 +1,15 @@
 // Does:  Creates the node:http server with every limit written out, and wraps its listen and close.
 // Holds: Every timeout, size and count bound of node:http and its sockets is written here; insecureHTTPParser is off.
 
-import { createServer, type RequestListener } from 'node:http';
+import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import { getSystemErrorMessage } from 'node:util';
 import { end, event, listening, start, track } from '#diag';
+import type { ServerLog } from '../log/shapes.ts';
 import { BootError } from './boot-error.ts';
+import { admitRequest, answerParserFault, type ConnectionServer, type Dispatch, refuseConnect } from './connection.ts';
+import { KEEP_ALIVE_TIMEOUT_BUFFER_MS } from './options.ts';
+import { buildParserTable } from './parser-reply.ts';
 import type { HttpServerHandle, ListeningAddress, ResolvedServerOptions } from './types.ts';
 
 const CHECKS_PER_HEADERS_TIMEOUT = 10;
@@ -13,7 +17,6 @@ const MIN_CHECKING_INTERVAL_MS = 1_000;
 const MAX_CHECKING_INTERVAL_MS = 30_000;
 // Why: Node's defaults, written so an upgrade of Node cannot move them unseen.
 const MAX_HEADERS_COUNT = 1000;
-const KEEP_ALIVE_TIMEOUT_BUFFER_MS = 1000;
 
 // Does:  Returns how often Node checks the request timeouts: a tenth of headersTimeout, from one to thirty seconds.
 // Holds: A stalled request is answered within one interval of its timeout.
@@ -55,8 +58,25 @@ function closeIfStalled(socket: Socket): void {
   }
 }
 
-export function createHttpServer(options: ResolvedServerOptions, onRequest: RequestListener): HttpServerHandle {
+export function createHttpServer(
+  options: ResolvedServerOptions,
+  log: ServerLog,
+  onRequest: Dispatch,
+): HttpServerHandle {
   const { sendTimeoutMs } = options;
+  const connections: ConnectionServer = {
+    dispatch: (request, response) => {
+      // Why: Node refreshes this timer on every read and on every write that progresses, so only a stall expires it.
+      request.socket.setTimeout(sendTimeoutMs);
+      // Why: A response listener replaces Node's destroy on timeout, which would cut a handler that outlasts the timer.
+      response.on('timeout', closeIfStalled);
+      return onRequest(request, response);
+    },
+    headersTimeout: options.headersTimeout,
+    table: buildParserTable(options.securityHeaders),
+    log,
+  };
+  const admit: RequestListener = (request, response) => admitRequest(request, response, connections);
   const server = createServer(
     {
       requestTimeout: options.requestTimeout,
@@ -66,15 +86,27 @@ export function createHttpServer(options: ResolvedServerOptions, onRequest: Requ
       keepAliveTimeoutBuffer: KEEP_ALIVE_TIMEOUT_BUFFER_MS,
       maxHeaderSize: options.maxHeaderSize,
       insecureHTTPParser: false,
+      // Why: Node would answer a missing Host ahead of responses still owed; the framing check answers it in turn.
+      requireHostHeader: false,
     },
-    (request, response) => {
-      // Why: Node refreshes this timer on every read and on every write that progresses, so only a stall expires it.
-      request.socket.setTimeout(sendTimeoutMs);
-      // Why: A response listener replaces Node's destroy on timeout, which would cut a handler that outlasts the timer.
-      response.on('timeout', closeIfStalled);
-      onRequest(request, response);
-    },
+    admit,
   );
+  // Why: Node answers an unmet expectation with a bare 417, and 100-continue with a 100 before the request is weighed.
+  server.on('checkExpectation', admit);
+  server.on('checkContinue', admit);
+  // Why: Node's own reply to a parser fault would go out ahead of a response still owed (RFC 9112 section 9.3.2).
+  server.on('clientError', (error, socket) => answerParserFault(error, socket, connections));
+  // Why: Node frees a CONNECT socket's parser, which takes it off the list closeAllConnections walks.
+  const connectSockets = new Set<Socket>();
+  server.on('connect', (request: IncomingMessage) => {
+    const { socket } = request;
+    // Why: Node takes its own error and timeout listeners off a CONNECT socket, so a reset would go uncaught.
+    socket.on('error', () => socket.destroy());
+    socket.on('timeout', () => closeIfStalled(socket));
+    connectSockets.add(socket);
+    socket.once('close', () => connectSockets.delete(socket));
+    refuseConnect(request, connections);
+  });
   // Why: The socket timer is armed per request, so a connection awaiting its headers is left to headersTimeout.
   server.timeout = 0;
   server.maxConnections = options.maxConnections;
@@ -141,6 +173,9 @@ export function createHttpServer(options: ResolvedServerOptions, onRequest: Requ
       const timer = setTimeout(() => {
         event('close.forced');
         server.closeAllConnections();
+        for (const socket of connectSockets) {
+          socket.destroy();
+        }
       }, timeoutMs);
       server.close(() => {
         clearTimeout(timer);

@@ -25,24 +25,28 @@ export const sqliteSchema: readonly string[] = Object.freeze([
   `INSERT INTO schema_version (version) VALUES (${SCHEMA_VERSION})`,
 ]);
 
+// Why: Unlike the keywords integer, bigint and boolean, text and bytea are looked up on search_path unless qualified.
 export const postgresSchema: readonly string[] = Object.freeze([
   'CREATE SCHEMA IF NOT EXISTS skeld_auth',
   'CREATE TABLE skeld_auth.schema_version (version integer NOT NULL)',
-  'CREATE TABLE skeld_auth.subjects (user_id text PRIMARY KEY, enabled boolean NOT NULL, generation bigint NOT NULL)',
-  'CREATE TABLE skeld_auth.sessions (digest bytea PRIMARY KEY, user_id text NOT NULL, created_at bigint NOT NULL, ' +
-    'last_seen_at bigint NOT NULL, absolute_expires_at bigint NOT NULL, expires_at bigint NOT NULL)',
+  'CREATE TABLE skeld_auth.subjects (user_id pg_catalog.text PRIMARY KEY, enabled boolean NOT NULL, ' +
+    'generation bigint NOT NULL)',
+  'CREATE TABLE skeld_auth.sessions (digest pg_catalog.bytea PRIMARY KEY, user_id pg_catalog.text NOT NULL, ' +
+    'created_at bigint NOT NULL, last_seen_at bigint NOT NULL, absolute_expires_at bigint NOT NULL, ' +
+    'expires_at bigint NOT NULL)',
   'CREATE INDEX sessions_user ON skeld_auth.sessions (user_id)',
   'CREATE INDEX sessions_expiry ON skeld_auth.sessions (expires_at)',
-  'CREATE TABLE skeld_auth.api_keys (key_id text PRIMARY KEY, user_id text NOT NULL, digest bytea NOT NULL, ' +
-    'name text NOT NULL, scopes text NOT NULL, created_at bigint NOT NULL, expires_at bigint)',
+  'CREATE TABLE skeld_auth.api_keys (key_id pg_catalog.text PRIMARY KEY, user_id pg_catalog.text NOT NULL, ' +
+    'digest pg_catalog.bytea NOT NULL, name pg_catalog.text NOT NULL, scopes pg_catalog.text NOT NULL, ' +
+    'created_at bigint NOT NULL, expires_at bigint)',
   'CREATE INDEX api_keys_user ON skeld_auth.api_keys (user_id)',
   'CREATE INDEX api_keys_expiry ON skeld_auth.api_keys (expires_at)',
-  'CREATE TABLE skeld_auth.limit_windows (key bytea PRIMARY KEY, window_start bigint NOT NULL, ' +
+  'CREATE TABLE skeld_auth.limit_windows (key pg_catalog.bytea PRIMARY KEY, window_start bigint NOT NULL, ' +
     'count integer NOT NULL, expires_at bigint NOT NULL)',
   'CREATE INDEX limit_windows_expiry ON skeld_auth.limit_windows (expires_at)',
-  'CREATE TABLE skeld_auth.oidc_attempts (state_digest bytea PRIMARY KEY, binding_digest bytea NOT NULL, ' +
-    'provider text NOT NULL, nonce text NOT NULL, verifier text NOT NULL, return_path text NOT NULL, ' +
-    'expires_at bigint NOT NULL)',
+  'CREATE TABLE skeld_auth.oidc_attempts (state_digest pg_catalog.bytea PRIMARY KEY, ' +
+    'binding_digest pg_catalog.bytea NOT NULL, provider pg_catalog.text NOT NULL, nonce pg_catalog.text NOT NULL, ' +
+    'verifier pg_catalog.text NOT NULL, return_path pg_catalog.text NOT NULL, expires_at bigint NOT NULL)',
   'CREATE INDEX oidc_attempts_expiry ON skeld_auth.oidc_attempts (expires_at)',
   `INSERT INTO skeld_auth.schema_version (version) VALUES (${SCHEMA_VERSION})`,
 ]);

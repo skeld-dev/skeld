@@ -269,7 +269,7 @@ export function createServerLog(resolved: ResolvedLog, role: 'server' | 'worker'
         offer(engineRecord(closedEvent, spec, null, null, totals(stats())), true);
       }
       suppression.flush();
-      closing = destination.close(resolved.flushTimeoutMs);
+      closing = destination.close();
       return closing;
     },
   };

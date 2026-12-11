@@ -12,7 +12,7 @@ const FIRST_REDIRECT = 300;
 const LAST_REDIRECT = 399;
 
 // Why: OWASP's REST guidance; the two frame bans cover old and new browsers, no-store keeps replies out of caches.
-const SECURITY_HEADERS = [
+export const SECURITY_HEADERS = [
   ['x-content-type-options', 'nosniff'],
   ['content-security-policy', "frame-ancestors 'none'"],
   ['x-frame-options', 'DENY'],
