@@ -44,6 +44,21 @@ The cross-site check runs on POST, PUT, PATCH, and DELETE, after routing and bef
 
 This check is based on browser origin evidence. Non-browser callers can set those headers themselves, so passing it is not authentication. A webhook still needs its signature verified. Under strict mode, an explicitly named `csrfExempt` route can admit a headerless webhook, but exemption does not verify its sender.
 
+The typed client sends neither header from Node, so `strict` refuses its unsafe calls. A trusted Node caller can add the origin itself:
+
+```ts
+const client = createClient(contract, {
+  baseUrl: 'http://127.0.0.1:3000',
+  fetch: (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set('origin', 'https://api.example.com');
+    return globalThis.fetch(input, { ...init, headers });
+  },
+});
+```
+
+Use the service's `publicOrigin` or an origin it trusts. In a browser this has no effect, because the browser sets `Origin` itself.
+
 GET and HEAD are not checked. Keep them free of state-changing behavior.
 
 ## Let the browser manage cookies

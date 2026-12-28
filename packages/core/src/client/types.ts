@@ -480,6 +480,7 @@ export type CallInput<R extends RouteDefinition> = (R extends { readonly params:
 /**
  * What a route call resolves with: the status, the headers and the body.
  * A status declared with a schema has a checked body, one declared `null` has `null`; any other body is unchecked.
+ * An undeclared field is dropped; a union with two or more object or array members is matched exactly, and if one inside is `open`, so is the whole body.
  */
 export type CallResult<R extends RouteDefinition> =
   | {

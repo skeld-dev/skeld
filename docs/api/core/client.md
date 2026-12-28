@@ -45,7 +45,7 @@ Source: `packages/core/src/client/types.ts:34`
 
 What a route call resolves with: the status, the headers and the body.
 
-A status declared with a schema has a checked body, one declared `null` has `null`; any other body is unchecked.
+A status declared with a schema has a checked body, one declared `null` has `null`; any other body is unchecked. An undeclared field is dropped; a union with two or more object or array members is matched exactly, and if one inside is `open`, so is the whole body.
 
 ```ts
 export type CallResult<R extends RouteDefinition> =
@@ -69,7 +69,7 @@ export type CallResult<R extends RouteDefinition> =
 | `headers` | The response headers.                                                                          |
 | `body`    | The response body; for a status the contract does not declare, unchecked JSON, text or `null`. |
 
-Source: `packages/core/src/client/types.ts:484`
+Source: `packages/core/src/client/types.ts:485`
 
 ## Client
 
@@ -79,7 +79,7 @@ A typed client: one `RouteCall` per route name of the contract.
 export type Client<C extends ContractRoutes> = { readonly [K in keyof C]: RouteCall<C[K]> };
 ```
 
-Source: `packages/core/src/client/types.ts:516`
+Source: `packages/core/src/client/types.ts:517`
 
 ## ClientCredential
 
@@ -559,7 +559,7 @@ export type RouteCall<R extends RouteDefinition> = R extends
   : (input?: Empty, options?: CallOptions) => Promise<CallResult<R>>;
 ```
 
-Source: `packages/core/src/client/types.ts:505`
+Source: `packages/core/src/client/types.ts:506`
 
 ## createClient
 
@@ -577,4 +577,4 @@ createClient(defineContract({ health: { method: 'GET', path: '/health', response
 });
 ```
 
-Source: `packages/core/src/client/client.ts:470`
+Source: `packages/core/src/client/client.ts:488`

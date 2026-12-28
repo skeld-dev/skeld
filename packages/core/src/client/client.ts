@@ -12,6 +12,7 @@ import { explain } from '../schema/explain.ts';
 import { compileFinish } from '../schema/finish.ts';
 import { MAX_JSON_DEPTH, tooDeepPointer } from '../schema/json-depth.ts';
 import { isRequired } from '../schema/messages.ts';
+import { opened } from '../schema/opened.ts';
 import { toPointer } from '../schema/pointer.ts';
 import type { Check, Finish, Schema } from '../schema/types.ts';
 import { type ReadBody, readResponseBody } from './response.ts';
@@ -42,10 +43,16 @@ interface ReceivedResult {
   readonly body: unknown;
 }
 
-interface ResponseValidator {
-  readonly schema: Schema;
+interface Matcher {
   readonly check: Check;
   readonly finish: Finish | null;
+}
+
+interface ResponseValidator {
+  readonly schema: Schema;
+  readonly exact: Matcher;
+  // Does:  Matches a body with undeclared fields and drops them; null when the schema has no open copy.
+  readonly open: Matcher | null;
 }
 
 type ResponseValidators = ReadonlyMap<number, ResponseValidator | null>;
@@ -263,6 +270,11 @@ function buildHeaders(route: RouteDefinition, input: CallValues | undefined): He
   }
 }
 
+// Why: The closure check, not the generated one, so the client runs where code generation is forbidden.
+function matcherOf(schema: Schema): Matcher {
+  return { check: compileCheck(schema), finish: compileFinish(schema, 'raw') };
+}
+
 // Does:  Maps each declared status to its validator, or to null when it is declared to have no body.
 function compileResponseValidators(route: RouteDefinition): ResponseValidators {
   const validators = new Map<number, ResponseValidator | null>();
@@ -272,8 +284,8 @@ function compileResponseValidators(route: RouteDefinition): ResponseValidators {
     if (schema === null || schema === undefined) {
       validators.set(status, null);
     } else {
-      // Why: The closure check, not the generated one, so the client runs where code generation is forbidden.
-      validators.set(status, { schema, check: compileCheck(schema), finish: compileFinish(schema, 'raw') });
+      const copy = opened(schema);
+      validators.set(status, { schema, exact: matcherOf(schema), open: copy === schema ? null : matcherOf(copy) });
     }
   }
   return validators;
@@ -305,8 +317,14 @@ function bodyDetails(validator: ResponseValidator, read: ReadBody): readonly Err
 function validateResponse(validator: ResponseValidator, target: string, status: number, read: ReadBody): unknown {
   const span = track('client.validate');
   try {
-    if (read.kind === 'json' && validator.check(read.body)) {
-      return validator.finish === null ? read.body : validator.finish(read.body);
+    if (read.kind === 'json') {
+      const { exact, open } = validator;
+      if (exact.check(read.body)) {
+        return exact.finish === null ? read.body : exact.finish(read.body);
+      }
+      if (open?.check(read.body)) {
+        return open.finish === null ? read.body : open.finish(read.body);
+      }
     }
     const details = bodyDetails(validator, read);
     event('client.error', 'INVALID_RESPONSE');

@@ -4,6 +4,8 @@ Build a service around one contract. Use it to validate incoming data, constrain
 
 If you are new to skeld, start with [Install skeld](guides/install.md): it takes you from `npm install @skeld/core` to a running server and a typed client call. Then follow [your first request](guides/first-request.md) in a checkout of the repository. You will run a larger example, send an invalid request, and see exactly where the contract takes effect. Neither needs an external service.
 
+skeld is for JSON APIs: it has no file uploads, streaming, WebSockets or static files. [What skeld does and does not do](concepts/scope.md) lists the limits and what to use instead.
+
 ## Learn the model
 
 ```mermaid
@@ -25,8 +27,10 @@ Read these in order, or jump to the task you are working on:
 | [Design a contract](guides/contracts.md)                         | Choose bounds, response fields, and explicit application outcomes                                                 |
 | [Call a service and handle errors](guides/client-and-errors.md)  | Narrow responses by status and separate HTTP outcomes from failed calls                                           |
 | [Organize a service](guides/plugins-and-lifecycle.md)            | Give a feature its own routes, hooks, state, and cleanup                                                          |
+| [Project structure](guides/project-structure.md)                 | Group a growing service by business area                                                                          |
 | [Classify data](guides/classification.md)                        | Keep secret and personal values out of schema-aware logs and control response exposure                            |
 | [Connect a browser](guides/browser-security.md)                  | Configure CORS, cross-site checks, cookies, and redirects together                                                |
+| [Serve a frontend](guides/serve-a-frontend.md)                   | Put a page and the API on one origin, in development and in production                                            |
 | [Run a service](guides/running-a-service.md)                     | Set the public origin, proxy trust, timeouts, logging, and shutdown behavior                                      |
 | [Troubleshoot](guides/troubleshooting.md)                        | Diagnose startup failures, refused requests, missing logs, and invalid responses                                  |
 | [Add authentication](guides/auth.md)                             | Declare route access, decide it with policies, and sign people in with sessions, API keys, JWTs or OpenID Connect |

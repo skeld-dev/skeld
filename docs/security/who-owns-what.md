@@ -1,17 +1,17 @@
 # What you get and what stays yours
 
-OWASP's verification standard lists what a secure application must do. skeld does part of it with nothing switched on, gives you a switch for more, and leaves the rest to you.
+The OWASP Application Security Verification Standard (ASVS) lists security requirements. Use this page to see which protections skeld supplies and which you must provide.
 
 ## The four answers
 
-| Answer         | Means                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| By default     | skeld does it with no option set. For `@skeld/auth` and `@skeld/data` this means: once you use that package, no further option is needed. |
-| Provided       | skeld gives you the means, and you must turn it on or call it.                                                                            |
-| Yours          | skeld cannot do it for you: your authorization rules, your deployment, your keys.                                                         |
-| Not applicable | The requirement is about something skeld does not do.                                                                                     |
+| Answer         | Means                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| By default     | skeld applies the control automatically when you use the relevant package.                        |
+| Provided       | You must enable the control or call the API.                                                      |
+| Yours          | You supply the protection. Examples include access rules, deployment settings and key management. |
+| Not applicable | The requirement concerns a feature outside skeld.                                                 |
 
-A requirement that skeld meets only in part takes the weaker answer. A protection you can switch off only by writing a named option, such as `securityHeaders: false`, still counts as "by default".
+Partial coverage gets the weaker rating. A control still counts as "by default" if you must explicitly disable it, as with `securityHeaders: false`.
 
 ## Counts by area
 
@@ -38,7 +38,7 @@ A requirement that skeld meets only in part takes the weaker answer. A protectio
 
 "Not applicable" covers what skeld has no part in: file handling, WebRTC, acting as an OAuth authorization server, second factors, and rendering pages in a browser.
 
-19 of the 105 "by default" answers rest on a control that has no kept test or recorded observation yet.
+In the recorded assessment, 19 of the 105 “By default” answers relied on a control with at least one unverified part.
 
 ## Input: encoding, validation and the API surface
 
@@ -291,7 +291,7 @@ ASVS chapter V16.
 - Refusals for framing, size, forbidden keys, cross-site requests and rate limits are recorded.
 - With `@skeld/auth`, failed and successful sign-ins, sign-outs, revocations and API key changes are recorded.
 - Text from a client cannot break or forge a record.
-- An unexpected failure is the fixed 500 and is recorded, and a failed store or limiter refuses the request.
+- skeld records engine faults and returns a fixed 500. A failed store or limiter refuses the request.
 
 ### Provided
 

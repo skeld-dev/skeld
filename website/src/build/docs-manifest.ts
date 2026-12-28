@@ -18,8 +18,10 @@ const groups = [
       ['guides/contracts', 'Design a contract'],
       ['guides/client-and-errors', 'Clients and errors'],
       ['guides/plugins-and-lifecycle', 'Plugins and lifecycle'],
+      ['guides/project-structure', 'Project structure'],
       ['guides/classification', 'Classify data'],
       ['guides/browser-security', 'Connect a browser'],
+      ['guides/serve-a-frontend', 'Serve a frontend'],
       ['guides/running-a-service', 'Run a service'],
       ['guides/troubleshooting', 'Troubleshoot'],
       ['reference/core', 'Core behavior reference'],
@@ -60,6 +62,7 @@ const groups = [
   [
     'Concepts',
     [
+      ['concepts/scope', 'What skeld does and does not do'],
       ['concepts/request-lifecycle', 'Request lifecycle'],
       ['concepts/security-boundaries', 'Security boundaries'],
       ['security/threat-model', 'Threat model', 'concepts/threat-model'],

@@ -307,7 +307,7 @@ await report.run('key set URL: first use, rotation, unknown kid', async () => {
   );
   const unknown = await running.app.get('/jwt-only', bearer(rs({}, { kid: 'never' })));
   report.check(
-    'an unknown kid inside the 60 s limit is refused with no further fetch',
+    'an unknown kid inside the 10 s limit is refused with no further fetch',
     unknown.status === 401 && keys.hits.jwks === rotate + 2,
     `${unknown.status}; fetches ${keys.hits.jwks - rotate}`,
   );

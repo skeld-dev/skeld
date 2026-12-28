@@ -64,6 +64,8 @@ Declaring those outcomes does not eliminate framework refusals: malformed input,
 
 The server and a browser may run different releases. Sharing a source file during development does not update an already deployed client. Tightening an input bound can reject existing callers; adding a required response field can make a newer client reject an older server.
 
+The typed client drops response fields its contract does not declare, so a server can add one without breaking clients that run 0.4.8 or later. Clients on an earlier version reject it until they are updated. The response must still fit the client's [byte limit](client-and-errors.md). A new enum value, or a required field that is removed or changes type, still makes an older client reject the response. Unions are stricter. When more than one member can hold an object or an array, a new field inside the union makes an older client reject the response, because dropping it could make one member look like another. A nullable object, `t.union([User, t.null()])`, has only one such member, so new fields in it are dropped as usual. Avoid an `open` object inside a union with several such members: the client then matches the whole response exactly as declared, so a new field elsewhere can reject it too.
+
 Plan compatible deployment order or version the operation when necessary. Keep example requests and the corresponding client behavior in the same review as the contract change.
 
 **Next:** [call a service and handle errors](client-and-errors.md). Reference: [schema](../api/core/schema.md) and [contract](../api/core/contract.md).

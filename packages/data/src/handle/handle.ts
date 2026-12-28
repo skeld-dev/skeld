@@ -199,6 +199,7 @@ function checkTransactionOptions(options: TransactionOptions): void {
   if (
     typeof options !== 'object' ||
     options === null ||
+    Array.isArray(options) ||
     Object.entries(options).some(([key, value]) => TRANSACTION_OPTIONS.get(key)?.includes(value) !== true)
   ) {
     throw new DataError('INVALID_QUERY');

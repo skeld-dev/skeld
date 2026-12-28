@@ -8,6 +8,8 @@ import { type CacheHeaders, type ConfiguredUrl, fetchJson, type JsonObject } fro
 const DEFAULT_FRESH_MS = 300_000;
 const MAX_FRESH_MS = 86_400_000;
 const COOLDOWN_MS = 60_000;
+// Why: Bounds both the fetches a stranger's unknown kids cause (six a minute) and the wait to pick up a rotated key.
+const FORCE_INTERVAL_MS = 10_000;
 
 export type UnavailableReason = 'fetch' | 'document' | 'stale' | 'bound';
 
@@ -93,8 +95,8 @@ function createCache<T>() {
       return refresh(entry, url, parse, onFailed);
     },
 
-    // Does:  Joins the running fetch or starts one ahead of expiry; null while either cooldown runs.
-    // Holds: A forced fetch starts at most once per URL per cooldown, whatever its outcome.
+    // Does:  Joins the running fetch or starts one ahead of expiry; null in the forced interval or a failure cooldown.
+    // Holds: A forced fetch starts at most once per URL per interval, and none while a failure cooldown runs.
     force(url: ConfiguredUrl, parse: Parse<T>): Promise<Cached<T>> | null {
       const entry = entryOf(url);
       if (entry.flight !== null) {
@@ -104,7 +106,7 @@ function createCache<T>() {
       if (at < entry.forcedUntil || at < entry.failedUntil) {
         return null;
       }
-      entry.forcedUntil = at + COOLDOWN_MS;
+      entry.forcedUntil = at + FORCE_INTERVAL_MS;
       return refresh(entry, url, parse);
     },
   };

@@ -143,7 +143,7 @@ const server = createServer();
 server.register(db.plugin);
 ```
 
-The URL has the form `postgres://user[:password]@host[:port][/database][?name=value]` and is passed as a `Secret`, so it does not reach a log by accident. The only parameters accepted are `sslmode` (`require`, `verify-ca` or `verify-full`), `channel_binding` (`prefer` or `require`) and `application_name`. Every one of the three `sslmode` values, and no `sslmode` at all, means the same thing: TLS with the certificate and the host name verified. `sslmode=disable`, `allow` and `prefer` are refused, as are `sslrootcert`, `sslcert`, `sslkey`, `passfile` and every other parameter. Data reads no `PG*` environment variable and no `.pgpass` file. Percent-encode any special character in the user name or password, such as `?` as `%3F`, `/` as `%2F`, `#` as `%23` and `@` as `%40`: an unencoded `?`, `/` or `#` ends the password early, and the URL is refused with a message that holds none of its text.
+The URL has the form `postgres://user[:password]@host[:port][/database][?name=value]` and is passed as a `Secret`, so it does not reach a log by accident. The only parameters accepted are `sslmode` (`require`, `verify-ca` or `verify-full`), `channel_binding` (`prefer` or `require`) and `application_name`. Every one of the three `sslmode` values, and no `sslmode` at all, means the same thing: TLS with the certificate and the host name verified. `application_name` may be empty (`application_name=`), but not written without the `=`. `sslmode=disable`, `allow` and `prefer` are refused, as are `sslrootcert`, `sslcert`, `sslkey`, `passfile` and every other parameter. Data reads no `PG*` environment variable and no `.pgpass` file. Percent-encode any special character in the user name or password, such as `?` as `%3F`, `/` as `%2F`, `#` as `%23` and `@` as `%40`: an unencoded `?`, `/` or `#` ends the password early, and the URL is refused with a message that holds none of its text.
 
 `createPostgresDatabase` checks its options and opens nothing. A bad option throws `BootError` `INVALID_OPTION` with a message that names the option or the part of the URL, never its value:
 
@@ -238,7 +238,7 @@ export async function recentOrders(db: Database, owner: Owner, customer: number,
 
 - The literal parts of the template are the query text. Each interpolated value is a parameter: a `string`, `number`, `bigint`, `boolean`, `null`, `Uint8Array` or `Date`.
 - An interpolated `sql` fragment is placed into the text with its own parameters.
-- `identifier(...parts)` quotes a table or column name, joining its parts with `.`, so `identifier('shop', 'orders')` gives `"shop"."orders"`. It throws `DataError` `INVALID_QUERY` for an empty part or a NUL. Never build a name from text a client sent without checking it against a list you own.
+- `identifier(...parts)` quotes a table or column name, joining its parts with `.`, so `identifier('shop', 'orders')` gives `"shop"."orders"`. It throws `DataError` `INVALID_QUERY` for an empty part or a NUL. A part with an unpaired surrogate is refused on SQLite; PostgreSQL receives U+FFFD in its place, so the name is a different one. Never build a name from text a client sent without checking it against a list you own.
 - No query call accepts a string as query text; a string passed to `query` does not compile.
 - `undefined`, `NaN`, a string with an unpaired surrogate, an invalid `Date`, or any other object as a value fails the query with `INVALID_QUERY`, with nothing sent.
 - Text with a second statement is refused, and neither statement runs: on SQLite with `INVALID_QUERY`, on PostgreSQL with `QUERY_FAILED`, since PostgreSQL refuses it itself.
@@ -453,6 +453,8 @@ export function constraintOf(error: DataError): string | null {
 The error's message is fixed by its code. What the database said (its message, detail, hint, the table, column and constraint, and the statement's text) is read only through `exposeDetail`; `JSON.stringify` and `util.inspect` of the error show none of it. It can hold values from the statement and names from your schema, so never log or send it whole. The [reference](../reference/data.md#errors) gives all 15 codes.
 
 Data writes its own records through the logger of the work's owner: `data.statement.failed`, `data.connect.failed` and `data.connection.closed`, with the code, the engine and the SQLSTATE or SQLite code, and never a value or the statement's text.
+
+A duplicate your code catches, such as a taken user name, still writes `data.statement.failed` at `error`, because data cannot tell whether your application expected it. The record's `data.sqlstate` is `23505` on PostgreSQL, and on SQLite `data.sqlite_code` is 2067 for a unique constraint or 1555 for a primary key. Use those fields to leave expected duplicates out of your alerts.
 
 ### What the PostgreSQL server logs
 

@@ -20,6 +20,8 @@ The client sends the call's input as you give it. It does not check the input ag
 
 Do not cast an undeclared body to the success type. A reverse proxy can return an HTML error page, and an older server can have a different contract. The unknown branch is part of using HTTP reliably.
 
+Fields that a declared response's schema does not name are dropped, at any depth. The exception is a union with more than one member that can hold an object or an array. The client matches it exactly as declared, so an undeclared field inside it rejects the call unless a member declared `open` accepts it. If such a union contains an `open` object, the client matches the whole response exactly as declared. A declared field that is missing or wrong rejects the call with `INVALID_RESPONSE`. Dropped fields still count towards the response limit, so an old client rejects a response that a new field makes too large with `RESPONSE_TOO_LARGE`. Set `maxResponseBytes` if you expect that.
+
 ## Distinguish failed calls
 
 Client failures use `HttpError` from `@skeld/core/http-error` with `status: null`:
