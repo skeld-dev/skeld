@@ -49,7 +49,7 @@ The documentation is published at [skeld.dev/docs](https://skeld.dev/docs/) and 
 - [Add authentication](docs/guides/auth.md), [the application's obligations](docs/guides/auth-obligations.md) and the [auth behavior reference](docs/reference/auth.md).
 - [Publish an OpenAPI document](docs/guides/openapi.md) and the [OpenAPI behavior reference](docs/reference/openapi.md).
 - [Store data in PostgreSQL or SQLite](docs/guides/data.md) and the [data behavior reference](docs/reference/data.md).
-- [Security boundaries](docs/concepts/security-boundaries.md) and the [threat model](docs/concepts/threat-model.md): what skeld enforces and what your application must supply.
+- [Security boundaries](docs/concepts/security-boundaries.md) and the [threat model](docs/security/threat-model.md): what skeld enforces and what your application must supply.
 - [API reference](docs/api/README.md) and [logging reference](docs/logging/logging.md).
 - [Examples](examples/README.md): hello, classified logging, a service with plugins, [authentication](examples/auth/README.md), [OpenAPI generation](examples/openapi/README.md) and [a service on a database](examples/data/README.md).
 

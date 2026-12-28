@@ -22,6 +22,8 @@ interface Definition {
   fills?: Readonly<Record<string, 'tinted' | 'outlined'>>;
 }
 
+const securityContent = new URL('../../../docs/security/', import.meta.url);
+
 const securityPages: readonly Definition[] = [
   {
     file: 'overview',
@@ -130,8 +132,8 @@ const modulePages: readonly Definition[] = [
 ];
 
 const sections = [
-  { name: 'Security', folder: 'security', pages: securityPages },
-  { name: 'Modules', folder: 'modules', pages: modulePages },
+  { name: 'Security', folder: securityContent, pages: securityPages },
+  { name: 'Modules', folder: new URL('../pages/modules/content/', import.meta.url), pages: modulePages },
 ];
 
 function sectionOf(url: SitePath) {
@@ -160,10 +162,9 @@ const kinds = ['S', 'T', 'R', 'I', 'D', 'E'];
 const answers = ['Covered', 'Partly', 'Yours', 'None found'];
 
 // Does:  Reads the threat model's summary table: each place an attack enters and its six STRIDE answers.
-// Holds: A row with a missing or unknown answer stops the build, so the hero never draws a cell the page does not state.
+// Holds: The build rejects a summary row unless it contains six known STRIDE answers.
 export function threatSummary() {
-  const source = new URL('../pages/security/content/threat-model.md', import.meta.url);
-  const section = readFileSync(source, 'utf8')
+  const section = readFileSync(new URL('threat-model.md', securityContent), 'utf8')
     .split(/^## /m)
     .find((part) => part.startsWith('Overview\n'));
   const rows = (section ?? '')
@@ -191,7 +192,7 @@ export function threatSummary() {
 // Does:  Reads the totals of the ASVS answers from the counts table: one label and number per answer, and the sum.
 // Holds: The four counts add up to the table's own total, or the build stops.
 export function answerTotals() {
-  const source = new URL('../pages/security/content/who-owns-what.md', import.meta.url);
+  const source = new URL('who-owns-what.md', securityContent);
   const rows = readFileSync(source, 'utf8')
     .split('\n')
     .filter((line) => /^\| (ASVS chapter|Total) /.test(line))
@@ -216,7 +217,7 @@ export function buildSectionPage(url: SitePath) {
   if (definition === undefined) {
     throw new Error(`No section page is published at ${url}`);
   }
-  const source = new URL(`../pages/${section.folder}/content/${definition.file}.md`, import.meta.url);
+  const source = new URL(`${definition.file}.md`, section.folder);
   const [head = '', ...parts] = readFileSync(source, 'utf8').split(/^## /m);
   const title = /^# (.+)$/m.exec(head)?.[1];
   if (title === undefined) {

@@ -27,7 +27,7 @@ The model assumes four things:
 Each cell is one of four answers.
 
 - **Covered**: skeld has a control, on by default, for the threats found here.
-- **Partly**: skeld has controls, and something you should know about is left open. [Known limits](known-limits.md) lists it.
+- **Partly**: skeld has controls, and something you should know about is left open. [Known limits](https://skeld.dev/security/known-limits/) lists it.
 - **Yours**: skeld has no control here by design. Your application or deployment supplies it.
 - **None found**: the model found no threat of this kind at this place.
 

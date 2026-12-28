@@ -62,7 +62,7 @@ const groups = [
     [
       ['concepts/request-lifecycle', 'Request lifecycle'],
       ['concepts/security-boundaries', 'Security boundaries'],
-      ['concepts/threat-model', 'Threat model'],
+      ['security/threat-model', 'Threat model', 'concepts/threat-model'],
     ],
   ],
   [
@@ -108,11 +108,11 @@ const groups = [
 ] as const;
 
 export const docDefinitions: DocDefinition[] = groups.flatMap(([group, entries]) =>
-  entries.map(([path, label]) => {
+  entries.map(([path, label, route = path]) => {
     const module = /^api\/(\w+)\//.exec(path)?.[1];
     return {
       source: `docs/${path}.md`,
-      url: `/docs/${path.replace(/README$/, '').replace(/\/$/, '')}${path === 'README' ? '' : '/'}`,
+      url: `/docs/${route.replace(/README$/, '').replace(/\/$/, '')}${route === 'README' ? '' : '/'}`,
       label,
       group,
       ...(module === undefined ? {} : { parent: '/docs/api/', branch: `@skeld/${module}` }),

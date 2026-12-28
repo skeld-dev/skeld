@@ -34,7 +34,7 @@ Read these in order, or jump to the task you are working on:
 | [Publish an OpenAPI document](guides/openapi.md)                 | Generate OpenAPI 3.1.2 from a contract, describe its security and read what it cannot say                         |
 | [Store data in PostgreSQL or SQLite](guides/data.md)             | Query a database through tagged SQL, run transactions and migrations, and limit requests per client address       |
 
-These explanations connect the guides: [the request lifecycle](concepts/request-lifecycle.md) shows when each stage runs; [security boundaries](concepts/security-boundaries.md) names what skeld enforces and what the application must supply. The [core threat model](concepts/threat-model.md) maps actors, data flows and trust boundaries to STRIDE threats, controls and residual responsibilities.
+These explanations connect the guides: [the request lifecycle](concepts/request-lifecycle.md) shows when each stage runs; [security boundaries](concepts/security-boundaries.md) names what skeld enforces and what the application must supply. The [threat model](security/threat-model.md) groups threats by where they enter a service and explains how skeld responds.
 
 ## Look up a detail
 
