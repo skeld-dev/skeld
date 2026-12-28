@@ -44,15 +44,41 @@ The cross-site check runs on POST, PUT, PATCH, and DELETE, after routing and bef
 
 This check is based on browser origin evidence. Non-browser callers can set those headers themselves, so passing it is not authentication. A webhook still needs its signature verified. Under strict mode, an explicitly named `csrfExempt` route can admit a headerless webhook, but exemption does not verify its sender.
 
+The typed client sends neither header from Node, so `strict` refuses its unsafe calls. A trusted Node caller can add the origin itself:
+
+```ts
+const client = createClient(contract, {
+  baseUrl: 'http://127.0.0.1:3000',
+  fetch: (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set('origin', 'https://api.example.com');
+    return globalThis.fetch(input, { ...init, headers });
+  },
+});
+```
+
+Use the service's `publicOrigin` or an origin it trusts. In a browser this has no effect, because the browser sets `Origin` itself.
+
 GET and HEAD are not checked. Keep them free of state-changing behavior.
 
 ## Let the browser manage cookies
 
-Cookies emitted through the cookie API default to `Secure`, `HttpOnly`, `SameSite=Lax`, and `Path=/`. Use the cookie API rather than setting the reserved `set-cookie` header. Secure cookies require an appropriate secure browser context; a plain HTTP development setup is not equivalent to production HTTPS.
+Cookies emitted through the cookie API default to `Secure`, `HttpOnly`, `SameSite=Lax`, and `Path=/`. Use the cookie API rather than setting the reserved `set-cookie` header. Secure cookies require an appropriate secure browser context; a plain HTTP development setup is not equivalent to production HTTPS. Chromium treats `http://localhost` as secure and keeps these cookies there; check any other browser you develop with.
 
 Cross-origin and cross-site are different. Two HTTPS subdomains may be different origins while remaining the same site. Choose SameSite behavior for the actual deployment; a cross-site cookie with `SameSite=None` must also be secure. Browser policies can still restrict third-party cookies.
 
-The typed client has no cookie input field. Browser fetch owns the cookie jar. For a cross-origin request that should use eligible browser cookies, provide a fetch implementation with credentials enabled:
+The typed client has no cookie input field. Browser fetch owns the cookie jar. For a service that signs users in with `@skeld/auth`, give the client a session credential. It sends the browser's cookies and adds the CSRF token to unsafe calls; without it those calls answer 403 `CSRF_TOKEN_INVALID`:
+
+```ts
+const client = createClient(contract, {
+  baseUrl: 'https://api.example.com',
+  credential: { kind: 'session', csrfToken: () => csrfToken },
+});
+```
+
+`csrfToken` comes from the `authSession` route; [Add authentication](auth.md) shows the whole flow. A page cannot delete an `HttpOnly` cookie itself, so when a call answers 401 `CREDENTIAL_INVALID` because the session has ended, call `authSessionClear` and then treat the user as signed out.
+
+Without `@skeld/auth`, for a cross-origin request that should use eligible browser cookies, provide a fetch implementation with credentials enabled:
 
 ```ts
 import { createClient } from '@skeld/core/client';
@@ -68,7 +94,7 @@ export const client = createClient(contract, {
 });
 ```
 
-This shows the client configuration for an assumed `/session` contract; it does not implement a session endpoint. Credentials mode does not bypass CORS, SameSite, or other browser cookie policies. Node's fetch does not supply a browser cookie jar.
+This shows the client configuration for an assumed `/session` contract; it does not implement a session endpoint. The client needs no `'unsafe-eval'` in the page's Content-Security-Policy, but `connect-src` must allow the API's origin. Credentials mode does not bypass CORS, SameSite, or other browser cookie policies. Node's fetch does not supply a browser cookie jar.
 
 On the server, declared cookie fields arrive validated on `request.cookies`. Raw cookie reads deliberately preserve the wire value; duplicate names read as absent through `get(name)`, while a duplicate declared name is refused. See the [cookie API and limits](../../docs/reference/core.md#redirects-and-cookies).
 

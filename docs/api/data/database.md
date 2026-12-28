@@ -11,10 +11,10 @@ export interface BoundDatabase extends Queryable {
 }
 ```
 
-| Field         | Summary                                                                                       |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| `transaction` | Runs a callback in a transaction, committed when it resolves and rolled back when it rejects. |
-| `reserve`     | Holds one connection for the callback's duration.                                             |
+| Field         | Summary                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `transaction` | Runs a callback in a transaction, committed when it resolves and rolled back when it rejects.     |
+| `reserve`     | Holds one connection until the callback settles or the owner's signal aborts, whichever is first. |
 
 Source: `packages/data/src/database/types.ts:41`
 
@@ -70,13 +70,13 @@ export interface PoolStats {
 }
 ```
 
-| Field        | Summary                                                                             |
-| ------------ | ----------------------------------------------------------------------------------- |
-| `open`       | Connections open.                                                                   |
-| `checkedOut` | Connections held by work.                                                           |
-| `waiting`    | Callers waiting for a connection, those whose connection is still opening included. |
+| Field        | Summary                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `open`       | Connections open.                                                                         |
+| `checkedOut` | Open connections held by work; one lost while held is counted neither here nor in `open`. |
+| `waiting`    | Callers waiting for a connection, those whose connection is still opening included.       |
 
-Source: `packages/data/src/database/types.ts:73`
+Source: `packages/data/src/database/types.ts:79`
 
 ## Queryable
 
@@ -111,7 +111,7 @@ export interface ReservedConnection extends Queryable {
 | `transaction` | Runs a callback in a transaction on this connection.                                 |
 | `script`      | Runs text of several statements with no parameters; never pass it a request's value. |
 
-Source: `packages/data/src/database/types.ts:49`
+Source: `packages/data/src/database/types.ts:52`
 
 ## Row
 
@@ -123,11 +123,11 @@ export interface Row {
 }
 ```
 
-Source: `packages/data/src/database/types.ts:68`
+Source: `packages/data/src/database/types.ts:74`
 
 ## TransactionOptions
 
-How a transaction runs.
+How a transaction runs; an unknown key or a value of another type is refused with `DataError` `INVALID_QUERY`.
 
 ```ts
 export interface TransactionOptions {
@@ -141,4 +141,4 @@ export interface TransactionOptions {
 | `isolation` | The isolation level (default the database's own).        |
 | `readOnly`  | Refuses writes inside the transaction (default `false`). |
 
-Source: `packages/data/src/database/types.ts:60`
+Source: `packages/data/src/database/types.ts:66`

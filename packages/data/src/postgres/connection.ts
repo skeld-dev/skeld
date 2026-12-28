@@ -179,7 +179,8 @@ function createConnection(target: PostgresTarget, transport: Transport): Opened 
   let status: Status = 'idle';
   let cycle: Cycle | null = null;
   let doomed = false;
-  let drifted = false;
+  // Does:  Names the tracked settings whose last reported value differs from the one the session started with.
+  const changed = new Set<string>();
   let cancelling = false;
   let cancelStream: Socket | TLSSocket | null = null;
 
@@ -321,8 +322,14 @@ function createConnection(target: PostgresTarget, transport: Transport): Opened 
     const value = readString(fields);
     readDone(fields);
     const tracked = TRACKED.find((setting) => setting === name);
-    if (tracked !== undefined && started?.settings.get(tracked) !== value) {
-      drifted = true;
+    if (tracked === undefined) {
+      return;
+    }
+    // Why: The server reports a setting again when a transaction's end or a savepoint rollback restores it.
+    if (started?.settings.get(tracked) === value) {
+      changed.delete(tracked);
+    } else {
+      changed.add(tracked);
     }
   };
 
@@ -527,7 +534,7 @@ function createConnection(target: PostgresTarget, transport: Transport): Opened 
       return status;
     },
     get reusable(): boolean {
-      return status === 'idle' && !doomed && !drifted && cycle === null;
+      return status === 'idle' && !doomed && changed.size === 0 && cycle === null;
     },
     closed,
     run,

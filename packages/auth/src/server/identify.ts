@@ -14,8 +14,8 @@ import type { Runtime } from './centre.ts';
 import { storeUnavailable } from '../store/unavailable.ts';
 
 const UNSAFE_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-// Why: RFC 6750 section 2.1: the b64token grammar after "Bearer ", bounded at 4,096 characters by the contract.
-const BEARER = /^Bearer ([A-Za-z0-9\-._~+/]{1,4096}=*)$/;
+// Why: RFC 9110 section 11.1 makes the scheme case-insensitive; the token is RFC 6750 section 2.1's b64token.
+const BEARER = /^bearer ([A-Za-z0-9\-._~+/]{1,4096}=*)$/i;
 const MAX_BEARER_TOKEN = 4096;
 const API_KEY_PREFIX = 'skeld1.';
 

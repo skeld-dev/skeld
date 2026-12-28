@@ -18,8 +18,10 @@ const groups = [
       ['guides/contracts', 'Design a contract'],
       ['guides/client-and-errors', 'Clients and errors'],
       ['guides/plugins-and-lifecycle', 'Plugins and lifecycle'],
+      ['guides/project-structure', 'Project structure'],
       ['guides/classification', 'Classify data'],
       ['guides/browser-security', 'Connect a browser'],
+      ['guides/serve-a-frontend', 'Serve a frontend'],
       ['guides/running-a-service', 'Run a service'],
       ['guides/troubleshooting', 'Troubleshoot'],
       ['reference/core', 'Core behavior reference'],
@@ -60,9 +62,10 @@ const groups = [
   [
     'Concepts',
     [
+      ['concepts/scope', 'What skeld does and does not do'],
       ['concepts/request-lifecycle', 'Request lifecycle'],
       ['concepts/security-boundaries', 'Security boundaries'],
-      ['concepts/threat-model', 'Threat model'],
+      ['security/threat-model', 'Threat model', 'concepts/threat-model'],
     ],
   ],
   [
@@ -108,11 +111,11 @@ const groups = [
 ] as const;
 
 export const docDefinitions: DocDefinition[] = groups.flatMap(([group, entries]) =>
-  entries.map(([path, label]) => {
+  entries.map(([path, label, route = path]) => {
     const module = /^api\/(\w+)\//.exec(path)?.[1];
     return {
       source: `docs/${path}.md`,
-      url: `/docs/${path.replace(/README$/, '').replace(/\/$/, '')}${path === 'README' ? '' : '/'}`,
+      url: `/docs/${route.replace(/README$/, '').replace(/\/$/, '')}${route === 'README' ? '' : '/'}`,
       label,
       group,
       ...(module === undefined ? {} : { parent: '/docs/api/', branch: `@skeld/${module}` }),

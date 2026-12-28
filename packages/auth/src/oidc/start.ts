@@ -3,6 +3,7 @@
 
 import { HttpError } from '@skeld/core/http-error';
 import { checkRedirect } from '@skeld/core/redirect';
+import type { Logger } from '@skeld/core/log';
 import type { RouteReply, RouteRequest } from '@skeld/core/server';
 import { readProviderConfig } from '../outbound/cache.ts';
 import type { OidcRoutes } from '../routes/routes.ts';
@@ -30,6 +31,17 @@ export function providerOf(policy: OidcPolicy, name: string): ProviderPolicy {
   return provider;
 }
 
+// Does:  Reads the provider's configuration for start and callback, recording each refused document and failed fetch.
+export function configOf(attached: Attached, provider: ProviderPolicy, log: Logger) {
+  const { events } = attached.deps;
+  return readProviderConfig(
+    provider.discovery,
+    provider.issuer,
+    (reason) => events.oidcProviderRefused(log, { 'auth.provider': provider.name, 'auth.reason': reason }),
+    () => events.keysUnavailable(log, { 'auth.source': provider.name, 'auth.reason': 'fetch' }),
+  );
+}
+
 function returnPathOf(policy: OidcPolicy, returnTo: string | undefined): string {
   const verdict = checkRedirect(returnTo ?? policy.returnPath);
   if (verdict.kind !== 'ok' || !verdict.location.startsWith('/')) {
@@ -46,9 +58,7 @@ export async function start(attached: Attached, request: RouteRequest<StartRoute
   }
   const provider = providerOf(policy, request.params.provider);
   const returnPath = returnPathOf(policy, request.body.returnTo);
-  const config = await readProviderConfig(provider.discovery, provider.issuer, (reason) => {
-    deps.events.oidcProviderRefused(request.log, { 'auth.provider': provider.name, 'auth.reason': reason });
-  });
+  const config = await configOf(attached, provider, request.log);
   if (config.kind === 'unavailable') {
     throw new HttpError(503, 'PROVIDER_UNAVAILABLE', 'Sign-in provider unavailable');
   }

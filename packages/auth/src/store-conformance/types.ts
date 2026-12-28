@@ -7,7 +7,10 @@ import type { AuthStore, Digest } from '../store/types.ts';
 export interface ConformanceTarget {
   /** The store under test. */
   readonly store: AuthStore;
-  /** Takes the named row's lock from a second connection and holds it for `ms` milliseconds. */
+  /**
+   * Takes the named row's lock from a second connection and holds it for `ms` milliseconds.
+   * Its promise must resolve once the lock is held, not when it is released.
+   */
   readonly holdLock?: (
     table: 'subjects' | 'sessions' | 'api_keys' | 'limit_windows' | 'oidc_attempts',
     key: string | Digest,

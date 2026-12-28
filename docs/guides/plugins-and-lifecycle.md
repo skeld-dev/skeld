@@ -28,14 +28,14 @@ A child inherits its ancestor hooks. A hook on the task scope applies to its rou
 
 ## Put work at the right lifecycle stage
 
-| Stage        | Use it for                                                  | Constraint                                                                                    |
-| ------------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `onRequest`  | Early checks using request metadata                         | Body and route inputs have not yet been validated                                             |
-| `preHandler` | Work after validation, before the handler                   | Shared hook input types are `unknown`; they are not a particular route's inferred types       |
-| Handler      | Route-specific behavior using typed inputs                  | Return a declared status and matching body                                                    |
-| `onSend`     | Inspect serialized JSON and set permitted response metadata | Returning a new payload does not replace the serializer's output                              |
-| `onResponse` | Observe completion                                          | Too late to change the response; connection closure is not proof the caller received the body |
-| `onError`    | Observe application failures                                | Not a universal notification for engine refusals or timeouts                                  |
+| Stage        | Use it for                                                      | Constraint                                                                                                                                                             |
+| ------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onRequest`  | Early checks using request metadata                             | Body and route inputs have not yet been validated                                                                                                                      |
+| `preHandler` | Work after validation, before the handler                       | Shared hook input types are `unknown`; they are not a particular route's inferred types                                                                                |
+| Handler      | Route-specific behavior using typed inputs                      | Return a declared status and matching body                                                                                                                             |
+| `onSend`     | Inspect the handler's reply and set permitted response metadata | Runs for every reply the handler returns, with `''` when there is no body; not for a hook's `send`, an error body, a refusal or a timeout. A returned value is ignored |
+| `onResponse` | Observe completion                                              | Too late to change the response; connection closure is not proof the caller received the body                                                                          |
+| `onError`    | Observe application failures                                    | Not a universal notification for engine refusals or timeouts                                                                                                           |
 
 Hooks can terminate a request early through their supported APIs. An early raw reply is an explicit escape from the normal contract response serializer. Use it deliberately and keep private data out of it. The [request lifecycle](../concepts/request-lifecycle.md) shows the normal path and its exceptions.
 

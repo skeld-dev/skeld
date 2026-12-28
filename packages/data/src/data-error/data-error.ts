@@ -21,7 +21,7 @@ const FIXED: { readonly [C in DataErrorCode]: { readonly status: 503 | null; rea
   QUERY_FAILED: { status: null, message: 'Database statement failed' },
   ROW_INVALID: { status: null, message: 'Row refused by its schema' },
   TRANSACTION_FAILED: { status: null, message: 'Transaction already failed' },
-  HANDLE_CLOSED: { status: null, message: 'Database handle used after its callback settled' },
+  HANDLE_CLOSED: { status: null, message: 'Database handle used outside its turn' },
   COMMIT_UNKNOWN: { status: null, message: 'Transaction outcome unknown' },
   CANCELLED: { status: null, message: 'Database work cancelled' },
 };
@@ -51,6 +51,7 @@ function completeDetail(given: Partial<DatabaseDetail>): DatabaseDetail | null {
  * @example new DataError('POOL_TIMEOUT')
  */
 export class DataError extends HttpError {
+  override readonly name = 'DataError';
   /** Why the work failed. */
   declare readonly code: DataErrorCode;
   /** 503 for a pool or connection failure, else `null` (written as 500). */

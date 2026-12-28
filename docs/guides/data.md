@@ -1,6 +1,6 @@
 # Store data in PostgreSQL or SQLite
 
-`@skeld/data` connects a skeld service to PostgreSQL or SQLite behind one API. Queries are written only with the `sql` tagged template, so every value you interpolate is sent as a parameter and never as query text. A query that names a row schema returns rows checked against it; one that names none returns columns typed `unknown`. Transactions and reserved connections are callbacks, so a connection is always given back. Every database failure is a `DataError` with a code from a fixed list and a fixed message, and what the database said about it is kept out of responses and logs.
+`@skeld/data` connects a skeld service to PostgreSQL or SQLite behind one API. Queries are written only with the `sql` tagged template, so every value you interpolate is sent as a parameter and never as query text. A query that names a row schema returns rows checked against it; one that names none returns columns typed `unknown`. Transactions and reserved connections are callbacks, so a connection is given back when the callback settles or its owner's signal aborts, whichever is first. Every database failure is a `DataError` with a code from a fixed list and a fixed message, and what the database said about it is kept out of responses and logs.
 
 On PostgreSQL, data speaks the protocol itself over `node:net` and `node:tls`, and every TLS connection has the server's certificate and host name verified. The one thing your code can ask for, by name, is a connection without TLS. SQLite runs through Node's built-in `node:sqlite`. It also gives you a rate limiter, [`limitRoutes`](#limit-requests-per-client-address), whose counts live in one of these databases, and [`toPgPool`](#run-auths-postgresql-store-on-the-same-pool), so `@skeld/auth`'s PostgreSQL store can run on the same connections.
 
@@ -143,7 +143,7 @@ const server = createServer();
 server.register(db.plugin);
 ```
 
-The URL has the form `postgres://user[:password]@host[:port][/database][?name=value]` and is passed as a `Secret`, so it does not reach a log by accident. The only parameters accepted are `sslmode` (`require`, `verify-ca` or `verify-full`), `channel_binding` (`prefer` or `require`) and `application_name`. Every one of the three `sslmode` values, and no `sslmode` at all, means the same thing: TLS with the certificate and the host name verified. `sslmode=disable`, `allow` and `prefer` are refused, as are `sslrootcert`, `sslcert`, `sslkey`, `passfile` and every other parameter. Data reads no `PG*` environment variable and no `.pgpass` file. Percent-encode any special character in the user name or password, such as `?` as `%3F`, `/` as `%2F`, `#` as `%23` and `@` as `%40`: an unencoded `?`, `/` or `#` ends the password early, and the URL is refused with a message that holds none of its text.
+The URL has the form `postgres://user[:password]@host[:port][/database][?name=value]` and is passed as a `Secret`, so it does not reach a log by accident. The only parameters accepted are `sslmode` (`require`, `verify-ca` or `verify-full`), `channel_binding` (`prefer` or `require`) and `application_name`. Every one of the three `sslmode` values, and no `sslmode` at all, means the same thing: TLS with the certificate and the host name verified. `application_name` may be empty (`application_name=`), but not written without the `=`. `sslmode=disable`, `allow` and `prefer` are refused, as are `sslrootcert`, `sslcert`, `sslkey`, `passfile` and every other parameter. Data reads no `PG*` environment variable and no `.pgpass` file. Percent-encode any special character in the user name or password, such as `?` as `%3F`, `/` as `%2F`, `#` as `%23` and `@` as `%40`: an unencoded `?`, `/` or `#` ends the password early, and the URL is refused with a message that holds none of its text.
 
 `createPostgresDatabase` checks its options and opens nothing. A bad option throws `BootError` `INVALID_OPTION` with a message that names the option or the part of the URL, never its value:
 
@@ -220,6 +220,8 @@ The database has no `query` of its own. Work starts from `db.for(owner)`, where 
 
 When the owner's signal aborts, a call still waiting for a connection leaves the queue with nothing sent. A running PostgreSQL statement is cancelled: data sends PostgreSQL a cancel request on a new TLS connection, rejects the call with `CANCELLED` and closes the statement's connection. A cancelled statement outside a transaction may still have taken effect. On SQLite the abort takes effect between statements: an open transaction is rolled back and no later statement runs.
 
+On both engines an aborted transaction or reservation gives its connection to the next caller without waiting for your callback. The callback itself is not stopped: its later calls reject with `CANCELLED` and never reach the connection. The promise from `transaction` or `reserve` settles only when the callback does, so a callback that waits on something else should watch the owner's `signal` too.
+
 ## Write queries
 
 ```ts
@@ -236,7 +238,7 @@ export async function recentOrders(db: Database, owner: Owner, customer: number,
 
 - The literal parts of the template are the query text. Each interpolated value is a parameter: a `string`, `number`, `bigint`, `boolean`, `null`, `Uint8Array` or `Date`.
 - An interpolated `sql` fragment is placed into the text with its own parameters.
-- `identifier(...parts)` quotes a table or column name, joining its parts with `.`, so `identifier('shop', 'orders')` gives `"shop"."orders"`. It throws `DataError` `INVALID_QUERY` for an empty part or a NUL. Never build a name from text a client sent without checking it against a list you own.
+- `identifier(...parts)` quotes a table or column name, joining its parts with `.`, so `identifier('shop', 'orders')` gives `"shop"."orders"`. It throws `DataError` `INVALID_QUERY` for an empty part or a NUL. A part with an unpaired surrogate is refused on SQLite; PostgreSQL receives U+FFFD in its place, so the name is a different one. Never build a name from text a client sent without checking it against a list you own.
 - No query call accepts a string as query text; a string passed to `query` does not compile.
 - `undefined`, `NaN`, a string with an unpaired surrogate, an invalid `Date`, or any other object as a value fails the query with `INVALID_QUERY`, with nothing sent.
 - Text with a second statement is refused, and neither statement runs: on SQLite with `INVALID_QUERY`, on PostgreSQL with `QUERY_FAILED`, since PostgreSQL refuses it itself.
@@ -298,9 +300,10 @@ Data sends the begin, the commit and the rollback. The callback's `tx` is the on
 - When the callback resolves, the transaction commits and `transaction` resolves with the callback's value.
 - When the callback throws, the transaction rolls back and `transaction` rejects with the same error.
 - After any statement fails, the transaction cannot commit, even if your callback caught the error: `transaction` rejects with that error, or with `TRANSACTION_FAILED`, and nothing is written.
+- When the connection is lost before the commit is sent, `transaction` rejects with `CONNECTION_LOST` and nothing is written.
 - When the connection is lost while the commit is in flight, `transaction` rejects with `COMMIT_UNKNOWN`: the transaction may or may not have committed, and your code has to find out. Every other rejection means nothing was written.
 - A `tx` kept and used after the callback settles is refused with `HANDLE_CLOSED`.
-- `isolation` is `'read committed'`, `'repeatable read'` or `'serializable'` (default the database's own), and `readOnly: true` refuses writes. Nothing is retried, so a serialization failure is a `QUERY_FAILED` your code retries if it wants to.
+- `isolation` is `'read committed'`, `'repeatable read'` or `'serializable'` (default the database's own), and `readOnly: true` refuses writes. An unknown option, or a value of the wrong type, is refused with `INVALID_QUERY` before anything is sent. Nothing is retried, so a serialization failure is a `QUERY_FAILED` your code retries if it wants to.
 
 There is no nested-transaction or savepoint API; `savepoint`, `rollback to savepoint` and `release savepoint` written as query text work inside `transaction()`.
 
@@ -326,7 +329,7 @@ export async function asTenant(db: Database, owner: Owner, tenant: string) {
 }
 ```
 
-`set_config(name, value, true)` is `set local` with the value as a parameter. The three settings data opens each connection with (`client_encoding`, `DateStyle` and `TimeZone`, which is UTC) are watched: a connection where one of them changed is closed when it goes back to the pool. A [reserved connection](#reserve-a-connection-for-migrations-and-locks) is always closed at release, so a setting changed on it is never seen again.
+`set_config(name, value, true)` is `set local` with the value as a parameter. The three settings data opens each connection with (`client_encoding`, `DateStyle` and `TimeZone`, which is UTC) are watched: a connection where one of them still differs from its starting value is closed when it goes back to the pool. A `set local` of one of them ends with its transaction, so the connection is kept. A [reserved connection](#reserve-a-connection-for-migrations-and-locks) is always closed at release, so a setting changed on it is never seen again.
 
 ## Reserve a connection for migrations and locks
 
@@ -352,7 +355,7 @@ export async function migrate(db: Database, owner: Owner) {
 - `script(text)` runs text of several statements with no parameters. It takes a string because migration files are text; never pass it anything a request sent.
 - On PostgreSQL a script is one implicit transaction unless its text says otherwise; on SQLite each statement commits on its own unless the text has its own `begin` and `commit`. A script that leaves a transaction open is refused with `INVALID_QUERY`.
 - The reserved connection counts against `maxConnections`. On PostgreSQL it is closed at release, which also releases any session lock. SQLite keeps its one connection and restores its open-time settings.
-- `connection.transaction` runs a transaction on the reserved connection.
+- `connection.transaction` runs a transaction on the reserved connection. Inside its callback use `tx`: a call on `connection` itself while the transaction runs is refused with `HANDLE_CLOSED`. A call made before the transaction started runs first or waits behind it, so do not await one inside the callback.
 
 Data has no migration engine, no record of which migrations ran and no lock helper; that bookkeeping is yours. Database work runs only while the database's plugin is open, under a server's `listen` or a worker's `start`. Run migrations from a script on a worker, as the [complete service](#a-complete-service)'s `migrate.ts` does: it runs before the service starts, closes in a `finally` block, and so the service's own database account needs no right to change the schema. Write migrations that can run twice, or keep your own table of applied versions. The [data example](../../examples/data/README.md) does the same on SQLite and PostgreSQL, and on a failure its script prints one line of codes only, such as `migrate failed: PLUGIN_FAILED CONNECT_FAILED socket` when nothing answers at the database's address.
 
@@ -450,6 +453,8 @@ export function constraintOf(error: DataError): string | null {
 The error's message is fixed by its code. What the database said (its message, detail, hint, the table, column and constraint, and the statement's text) is read only through `exposeDetail`; `JSON.stringify` and `util.inspect` of the error show none of it. It can hold values from the statement and names from your schema, so never log or send it whole. The [reference](../reference/data.md#errors) gives all 15 codes.
 
 Data writes its own records through the logger of the work's owner: `data.statement.failed`, `data.connect.failed` and `data.connection.closed`, with the code, the engine and the SQLSTATE or SQLite code, and never a value or the statement's text.
+
+A duplicate your code catches, such as a taken user name, still writes `data.statement.failed` at `error`, because data cannot tell whether your application expected it. The record's `data.sqlstate` is `23505` on PostgreSQL, and on SQLite `data.sqlite_code` is 2067 for a unique constraint or 1555 for a primary key. Use those fields to leave expected duplicates out of your alerts.
 
 ### What the PostgreSQL server logs
 

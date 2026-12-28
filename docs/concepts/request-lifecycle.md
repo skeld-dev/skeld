@@ -12,12 +12,12 @@ flowchart TD
     Validate --> Before["preHandler hooks"]
     Before --> Handler["Typed route handler"]
     Handler --> Serialize["Validate and serialize declared response"]
-    Serialize --> Send["onSend hooks see serialized text"]
+    Serialize --> Send["onSend hooks see the reply text"]
     Send --> Wire["Finalize headers and write response"]
     Wire --> Complete["Completion or connection-close observation"]
 ```
 
-Validation happens before a normal handler receives input. Serialization happens before `onSend` sees the JSON text. A hook's return value does not replace that serialized text.
+Validation happens before a normal handler receives input. Serialization happens before `onSend` sees the JSON text, and a reply with no body, a redirect included, shows it `''`. A hook's return value does not replace that text. `onSend` does not run for a reply a hook sends or for an error body.
 
 ## Where the normal path stops
 
@@ -30,7 +30,7 @@ Validation happens before a normal handler receives input. Serialization happens
 | Cross-site check refuses                                                     | Fixed 403 before application hooks or error handlers                                                                                                                                                                 |
 | Body or schema refusal                                                       | Framework error response before the handler                                                                                                                                                                          |
 | Hook sends an early reply                                                    | Normal downstream processing stops                                                                                                                                                                                   |
-| Handler returns an undeclared status or mismatched body                      | Engine failure response; arbitrary body data is not serialized as a successful reply                                                                                                                                 |
+| Handler returns an undeclared status or mismatched body                      | The fixed 500 and an error record. `onError` hooks see the fault; no error handler receives it or can change the answer                                                                                              |
 | Handler throws                                                               | Error handling path; arbitrary thrown text does not become the public 500 body                                                                                                                                       |
 | Request deadline expires                                                     | 503, signal abort, no new error hook or error handler started, late result discarded                                                                                                                                 |
 | Client aborts                                                                | No guarantee a response can be delivered                                                                                                                                                                             |

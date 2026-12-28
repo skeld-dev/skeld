@@ -2,6 +2,7 @@
 // Holds: A principal or grant has authority only while registered; a structural copy of either has none.
 
 import type { AuthorizeOutcome, GateFinding, GateInput, GateRequest, GateRoute } from '@skeld/core/gate';
+import type { Logger } from '@skeld/core/log';
 import type { Infer, Schema } from '@skeld/core/schema';
 import type { LimitRule } from '../limit/types.ts';
 
@@ -81,6 +82,7 @@ export interface PolicyOptions<I extends { readonly [key: string]: Schema }, R, 
     readonly principal: Principal;
     readonly input: { readonly [P in keyof I]: Infer<I[P]> };
     readonly signal: AbortSignal;
+    readonly log: Logger;
   }) => R | null | undefined | Promise<R | null | undefined>;
   /** The resource's tenant and the membership rule; allowed only with `load`; a non-member answers 404. */
   readonly tenant?: {
@@ -92,6 +94,7 @@ export interface PolicyOptions<I extends { readonly [key: string]: Schema }, R, 
       readonly tenant: string;
       readonly resource: R;
       readonly signal: AbortSignal;
+      readonly log: Logger;
     }) => boolean | Promise<boolean>;
   };
   /** One rule per action; only `true` admits. */
@@ -101,6 +104,7 @@ export interface PolicyOptions<I extends { readonly [key: string]: Schema }, R, 
       readonly resource: R;
       readonly tenant: string | null;
       readonly signal: AbortSignal;
+      readonly log: Logger;
     }) => boolean | Promise<boolean>;
   };
   /** How a refused action answers: 403, or 404 as if the resource were absent (default `'forbidden'`). */

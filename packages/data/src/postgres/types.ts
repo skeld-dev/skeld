@@ -12,7 +12,10 @@ export interface PostgresOptions {
   readonly url: Secret<string>;
   /** How TLS is verified and whether channel binding is required. */
   readonly tls?: {
-    /** The root certificates trusted for the server, in PEM (default Node's bundled roots). */
+    /**
+     * The root certificates trusted for the server, in PEM (default Node's bundled roots).
+     * An empty array, or an entry holding no certificate or one that does not parse, is refused with `INVALID_OPTION`.
+     */
     readonly ca?: string | readonly string[];
     /** Whether channel binding is used when the server offers it or required (default `'when-offered'`). */
     readonly channelBinding?: 'when-offered' | 'required';

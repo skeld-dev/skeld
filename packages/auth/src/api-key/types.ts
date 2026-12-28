@@ -13,10 +13,13 @@ export interface ApiKeyOptions {
 
 /**
  * The API-key part given to `createAuth`, with its trusted server-side administration calls; there are no key routes.
- * Each call rejects AuthError `INVALID_INPUT` for an input out of bounds, `NOT_READY` before `listen` and `CLOSED` after.
+ * Each call rejects AuthError `INVALID_INPUT` for an input out of bounds, except the text of a name or key id, `NOT_READY` before `listen` and `CLOSED` after.
  */
 export interface ApiKeys extends ApiKeyPart {
-  /** Issues a key; the secret appears only in the `issued` outcome. */
+  /**
+   * Issues a key; the secret appears only in the `issued` outcome.
+   * Refused as `name` for a name that is not 1 to 64 characters from U+0020 to U+007E.
+   */
   issue(input: {
     readonly userId: string;
     readonly name: string;
@@ -24,14 +27,14 @@ export interface ApiKeys extends ApiKeyPart {
     readonly expiresInSeconds?: number;
   }): Promise<
     | { readonly kind: 'issued'; readonly key: Secret<string>; readonly info: ApiKeyInfo }
-    | { readonly kind: 'refused'; readonly reason: 'limit' | 'disabled' }
+    | { readonly kind: 'refused'; readonly reason: 'limit' | 'disabled' | 'name' }
     | Unavailable
   >;
   /** Lists a user's unexpired keys. */
   list(input: {
     readonly userId: string;
   }): Promise<{ readonly kind: 'listed'; readonly keys: readonly ApiKeyInfo[] } | Unavailable>;
-  /** Revokes one of a user's keys. */
+  /** Revokes one of a user's keys; `absent` for a key id the user does not hold, whatever its text. */
   revoke(input: {
     readonly userId: string;
     readonly keyId: string;

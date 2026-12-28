@@ -1,5 +1,5 @@
 // Does:  Turns anything thrown or refused into the one error shape via onError hooks and handlers; answers timeouts.
-// Holds: A non-HttpError is answered with the fixed 500 body and no cookie; after a timeout nothing more is called.
+// Holds: An engine fault reaches no error handler; it and any non-HttpError are answered with the fixed 500 body.
 
 import { isProxy } from 'node:util/types';
 import { authorResult } from './author-result.ts';
@@ -105,14 +105,23 @@ function errorCookies(outcome: unknown): Map<string, string> | null {
 }
 
 // Does:  Writes the error response once; offers the error record when a failure is answered with a 5xx.
-// Holds: The reason is the failure held since it happened, unless the value left cannot be written as its own body.
+// Holds: The reason is the failure held since it happened, unless an engine fault or an unwritable body replaced it.
 function answer(exchange: Exchange, outcome: unknown, returned: boolean): void {
   if (exchange.state !== 'running') {
     return;
   }
   const read = toErrorBody(outcome);
-  // Why: An error handler must return an HttpError; anything else it returns is answered as the fixed 500.
-  let override = read === null || (returned && failureOf(outcome).reason !== 'http_error') ? mismatchOf(outcome) : null;
+  let override = read === null ? mismatchOf(outcome) : null;
+  if (returned && !isInstance(outcome, HttpError)) {
+    // Why: The failure being handled keeps its own record; after a refusal the handler's mistake is the only failure.
+    if (exchange.failure === null) {
+      override = mismatchOf(outcome);
+    } else {
+      pointHookFailed(exchange, 'on_error', outcome);
+    }
+  } else if (faultOf(outcome) !== undefined) {
+    override = failureOf(outcome);
+  }
   let cookies: Map<string, string> | null = null;
   if (override === null && read !== null && read !== INTERNAL_BODY) {
     try {
@@ -149,9 +158,10 @@ function answer(exchange: Exchange, outcome: unknown, returned: boolean): void {
 }
 
 // Does:  Passes the error through the error handlers in order; a handler that throws hands its error to the next.
+// Holds: A fault the engine made, on entry or from a handler, is answered at once and handed to no handler.
 function classify(exchange: Exchange, context: ErrorContext, index: number, current: unknown): void {
   const handler = exchange.route.errorHandlers[index];
-  if (handler === undefined || exchange.state !== 'running') {
+  if (handler === undefined || faultOf(current) !== undefined || exchange.state !== 'running') {
     answer(exchange, current, false);
     return;
   }

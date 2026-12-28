@@ -105,7 +105,7 @@ export interface Grant<N, K, R> {
 | `resource`  | The resource the policy loaded; without `load` its value is `null` and its type is `unknown`. |
 | `requestId` | The id of the request it was issued in.                                                       |
 
-Source: `packages/auth/src/policy/types.ts:53`
+Source: `packages/auth/src/policy/types.ts:54`
 
 ## EnableRefused
 

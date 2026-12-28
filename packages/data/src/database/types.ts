@@ -39,15 +39,21 @@ export interface Queryable {
 
 /** A database bound to an owner. */
 export interface BoundDatabase extends Queryable {
-  /** Runs a callback in a transaction, committed when it resolves and rolled back when it rejects. */
+  /**
+   * Runs a callback in a transaction, committed when it resolves and rolled back when it rejects.
+   * When the owner's signal aborts, it is rolled back and its connection given back without waiting for the callback.
+   */
   transaction<T>(run: (tx: Queryable) => Promise<T>, options?: TransactionOptions): Promise<T>;
-  /** Holds one connection for the callback's duration. */
+  /** Holds one connection until the callback settles or the owner's signal aborts, whichever is first. */
   reserve<T>(run: (connection: ReservedConnection) => Promise<T>): Promise<T>;
 }
 
 /** One connection held for a callback. */
 export interface ReservedConnection extends Queryable {
-  /** Runs a callback in a transaction on this connection. */
+  /**
+   * Runs a callback in a transaction on this connection.
+   * Calls on this connection run in order; one made while the transaction runs is refused with `HANDLE_CLOSED`.
+   */
   transaction<T>(run: (tx: Queryable) => Promise<T>, options?: TransactionOptions): Promise<T>;
   /**
    * Runs text of several statements with no parameters; never pass it a request's value.
@@ -56,7 +62,7 @@ export interface ReservedConnection extends Queryable {
   script(text: string): Promise<void>;
 }
 
-/** How a transaction runs. */
+/** How a transaction runs; an unknown key or a value of another type is refused with `DataError` `INVALID_QUERY`. */
 export interface TransactionOptions {
   /** The isolation level (default the database's own). */
   readonly isolation?: 'read committed' | 'repeatable read' | 'serializable';
@@ -73,7 +79,7 @@ export interface Row {
 export interface PoolStats {
   /** Connections open. */
   readonly open: number;
-  /** Connections held by work. */
+  /** Open connections held by work; one lost while held is counted neither here nor in `open`. */
   readonly checkedOut: number;
   /** Callers waiting for a connection, those whose connection is still opening included. */
   readonly waiting: number;

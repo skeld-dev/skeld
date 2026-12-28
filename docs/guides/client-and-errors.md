@@ -8,27 +8,32 @@ The [task client](../../examples/service/client.ts) demonstrates status-based ha
 
 `createClient(contract, { baseUrl })` exposes one method per operation name. For a status declared with a schema, it validates the received body before returning it. Checking `result.status` selects the corresponding body type.
 
+The client sends the call's input as you give it. It does not check the input against the contract first: the server does, and answers 400 `VALIDATION` with `details` you can map to form fields. `query` and `headers` can be left out when every field in them is optional; a declared body is always required.
+
 | Result                        | What the caller can assume                              |
 | ----------------------------- | ------------------------------------------------------- |
 | Declared status with a schema | The body passed that response schema                    |
-| Declared empty response       | The declared result type has no JSON body               |
+| Declared empty response       | `body` is `null`, whatever the server sent              |
 | Undeclared status             | The body is `unknown`; narrow or validate it before use |
 | Redirect status               | Never returned; the call rejects                        |
 | Rejected call                 | No usable result was returned; inspect the thrown error |
 
 Do not cast an undeclared body to the success type. A reverse proxy can return an HTML error page, and an older server can have a different contract. The unknown branch is part of using HTTP reliably.
 
+Fields that a declared response's schema does not name are dropped, at any depth. The exception is a union with more than one member that can hold an object or an array. The client matches it exactly as declared, so an undeclared field inside it rejects the call unless a member declared `open` accepts it. If such a union contains an `open` object, the client matches the whole response exactly as declared. A declared field that is missing or wrong rejects the call with `INVALID_RESPONSE`. Dropped fields still count towards the response limit, so an old client rejects a response that a new field makes too large with `RESPONSE_TOO_LARGE`. Set `maxResponseBytes` if you expect that.
+
 ## Distinguish failed calls
 
 Client failures use `HttpError` from `@skeld/core/http-error` with `status: null`:
 
-| Code                     | Meaning                                                                                | Useful next step                                                                   |
-| ------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `NETWORK`                | Sending or receiving failed                                                            | Check connectivity and cancellation; decide whether retrying the operation is safe |
-| `TIMEOUT`                | The call did not finish within its time limit (30 s by default)                        | Check the service; raise `timeoutMs` only for an operation known to be slow        |
-| `INVALID_RESPONSE`       | A declared response failed validation, JSON was invalid, or nesting exceeded the limit | Compare deployed contracts and inspect the server or proxy                         |
-| `RESPONSE_TOO_LARGE`     | The response exceeded the byte limit                                                   | Check whether the schema and operation are appropriately bounded                   |
-| `REDIRECT_NOT_SUPPORTED` | The server answered with a redirect                                                    | Point `baseUrl` at the service itself, or answer without a redirect                |
+| Code                     | Meaning                                                                                         | Useful next step                                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `NETWORK`                | Sending or receiving failed                                                                     | Check connectivity and cancellation; decide whether retrying the operation is safe |
+| `TIMEOUT`                | The call did not finish within its time limit (30 s by default)                                 | Check the service; raise `timeoutMs` only for an operation known to be slow        |
+| `INVALID_RESPONSE`       | A declared response failed validation, JSON was invalid, or nesting exceeded the limit          | Compare deployed contracts and inspect the server or proxy                         |
+| `RESPONSE_TOO_LARGE`     | The response exceeded the byte limit                                                            | Check whether the schema and operation are appropriately bounded                   |
+| `CREDENTIAL_UNAVAILABLE` | The `credential` function threw, rejected or gave a token outside its grammar; nothing was sent | Check the function; for a thrown error, read `cause`                               |
+| `REDIRECT_NOT_SUPPORTED` | The server answered with a redirect                                                             | Point `baseUrl` at the service itself, or answer without a redirect                |
 
 The client never follows a redirect. A 301, 302, 303, 307 or 308 answer rejects with `REDIRECT_NOT_SUPPORTED`, on Node and in a browser, whether or not the route declares that status. A route that declares one of those statuses therefore cannot be received through the typed client. The client cancels the redirect's body unread, and the error message names the method, origin and declared route path but never the `Location` value, which can carry a token. A 304 is unaffected, as is every other 3xx status: each is handled like any other response.
 
@@ -51,6 +56,8 @@ The client does not automatically retry calls. A lost response does not prove a 
 ## Choose what the server exposes
 
 Use a declared reply for a routine application outcome. Throw `HttpError` for an intentional HTTP error path. Its code, message, and permitted details are response content: write them for the caller, without tokens, database diagnostics, or private values.
+
+`setErrorHandler` can turn a thrown value into another `HttpError`. It never receives a fault skeld itself raised, such as a reply that does not match its schema, an undeclared status or a refused redirect: that is always the fixed 500 with an error record.
 
 By default, an arbitrary handler throw becomes the fixed response:
 

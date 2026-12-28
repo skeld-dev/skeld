@@ -62,7 +62,7 @@ A `null` status marks a client-side failure and is written as 500; throws `Range
 
 ```ts
 export class HttpError extends Error {
-  override readonly name = 'HttpError';
+  override readonly name: string = 'HttpError';
   readonly status: number | null;
   readonly code: string;
   readonly details: readonly ErrorDetail[] | null;

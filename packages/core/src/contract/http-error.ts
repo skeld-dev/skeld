@@ -17,7 +17,7 @@ function isErrorStatus(status: number | null): boolean {
  * @example new HttpError(404, 'NOT_FOUND', 'No such user')
  */
 export class HttpError extends Error {
-  override readonly name = 'HttpError';
+  override readonly name: string = 'HttpError';
   readonly status: number | null;
   readonly code: string;
   readonly details: readonly ErrorDetail[] | null;

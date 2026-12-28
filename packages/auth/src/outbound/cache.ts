@@ -8,6 +8,8 @@ import { type CacheHeaders, type ConfiguredUrl, fetchJson, type JsonObject } fro
 const DEFAULT_FRESH_MS = 300_000;
 const MAX_FRESH_MS = 86_400_000;
 const COOLDOWN_MS = 60_000;
+// Why: Bounds both the fetches a stranger's unknown kids cause (six a minute) and the wait to pick up a rotated key.
+const FORCE_INTERVAL_MS = 10_000;
 
 export type UnavailableReason = 'fetch' | 'document' | 'stale' | 'bound';
 
@@ -46,7 +48,7 @@ function createCache<T>() {
     return entry;
   };
 
-  const refresh = (entry: Entry<T>, url: ConfiguredUrl, parse: Parse<T>): Promise<Cached<T>> => {
+  const refresh = (entry: Entry<T>, url: ConfiguredUrl, parse: Parse<T>, onFailed?: () => void): Promise<Cached<T>> => {
     const sentAt = now();
     const flight = fetchJson({ url })
       .then((fetched): Cached<T> => {
@@ -56,6 +58,7 @@ function createCache<T>() {
             return { kind: 'unavailable', reason: 'bound' };
           }
           entry.failedUntil = now() + COOLDOWN_MS;
+          onFailed?.();
           return { kind: 'unavailable', reason: 'fetch' };
         }
         const value = parse(fetched.body);
@@ -77,7 +80,7 @@ function createCache<T>() {
 
   return {
     // Does:  Answers the fresh value, or joins or starts the one fetch for the URL unless its failure cooldown runs.
-    get(url: ConfiguredUrl, parse: Parse<T>): Promise<Cached<T>> {
+    get(url: ConfiguredUrl, parse: Parse<T>, onFailed?: () => void): Promise<Cached<T>> {
       const entry = entryOf(url);
       const at = now();
       if (entry.value !== null && at < entry.freshUntil) {
@@ -89,11 +92,11 @@ function createCache<T>() {
       if (at < entry.failedUntil) {
         return Promise.resolve({ kind: 'unavailable', reason: entry.value === null ? 'fetch' : 'stale' });
       }
-      return refresh(entry, url, parse);
+      return refresh(entry, url, parse, onFailed);
     },
 
-    // Does:  Joins the running fetch or starts one ahead of expiry; null while either cooldown runs.
-    // Holds: A forced fetch starts at most once per URL per cooldown, whatever its outcome.
+    // Does:  Joins the running fetch or starts one ahead of expiry; null in the forced interval or a failure cooldown.
+    // Holds: A forced fetch starts at most once per URL per interval, and none while a failure cooldown runs.
     force(url: ConfiguredUrl, parse: Parse<T>): Promise<Cached<T>> | null {
       const entry = entryOf(url);
       if (entry.flight !== null) {
@@ -103,7 +106,7 @@ function createCache<T>() {
       if (at < entry.forcedUntil || at < entry.failedUntil) {
         return null;
       }
-      entry.forcedUntil = at + COOLDOWN_MS;
+      entry.forcedUntil = at + FORCE_INTERVAL_MS;
       return refresh(entry, url, parse);
     },
   };
@@ -112,20 +115,26 @@ function createCache<T>() {
 const configs = createCache<ProviderConfig>();
 const keySets = createCache<KeySet>();
 
-// Does:  Reads a provider's checked configuration; onRefused hears the reason once for each fetched document refused.
+// Does:  Reads a provider's checked configuration; onRefused hears a refused document, onFailed a failed fetch.
+// Holds: Each is called once per fetch sent, by the call that sent it; a cooldown or a joined fetch calls neither.
 export function readProviderConfig(
   url: ConfiguredUrl,
   issuer: string,
   onRefused: (reason: ProviderRefusal) => void,
+  onFailed: () => void,
 ): Promise<Cached<ProviderConfig>> {
-  return configs.get(url, (body) => {
-    const verdict = parseDiscovery(body, issuer);
-    if (verdict.kind === 'refused') {
-      onRefused(verdict.reason);
-      return null;
-    }
-    return verdict.config;
-  });
+  return configs.get(
+    url,
+    (body) => {
+      const verdict = parseDiscovery(body, issuer);
+      if (verdict.kind === 'refused') {
+        onRefused(verdict.reason);
+        return null;
+      }
+      return verdict.config;
+    },
+    onFailed,
+  );
 }
 
 // Does:  Finds a key by kid in the URL's fresh key set; an unknown kid may force one shared refresh first.

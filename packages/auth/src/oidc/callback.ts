@@ -5,14 +5,13 @@ import { HttpError } from '@skeld/core/http-error';
 import type { RouteReply, RouteRequest } from '@skeld/core/server';
 import { expose, Secret } from '@skeld/core/secret';
 import { callWithin, userIdOf } from '../jwt/callback.ts';
-import { readProviderConfig } from '../outbound/cache.ts';
 import { fetchJson, type JsonObject } from '../outbound/outbound.ts';
 import type { OidcRoutes } from '../routes/routes.ts';
 import { storeUnavailable } from '../store/unavailable.ts';
 import { addressLimit, attemptCookie, unavailable } from './http.ts';
 import { verifyIdToken } from './id-token.ts';
 import type { ProviderPolicy } from './options.ts';
-import { type Attached, providerOf } from './start.ts';
+import { type Attached, configOf, providerOf } from './start.ts';
 import { digestOf } from './tokens.ts';
 import type { OidcIdentity, OidcResolution } from './types.ts';
 
@@ -243,12 +242,7 @@ async function afterConsume(
   const { attached, provider, request } = flow;
   const { query } = request;
   const shutdown = attached.deps.signal;
-  const config = await untilShutdown(
-    shutdown,
-    readProviderConfig(provider.discovery, provider.issuer, (reason) => {
-      attached.deps.events.oidcProviderRefused(request.log, { 'auth.provider': provider.name, 'auth.reason': reason });
-    }),
-  );
+  const config = await untilShutdown(shutdown, configOf(attached, provider, request.log));
   if (config === SHUTDOWN) {
     return shutDown(flow, false);
   }

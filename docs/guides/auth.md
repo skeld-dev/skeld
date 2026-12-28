@@ -288,6 +288,7 @@ The server refuses to start when a declaration is missing or wrong, naming the r
 | A route with `access` on a server without a gate                                                         | `ACCESS_WITHOUT_GATE`: `Route readNote (GET /notes/:id): declares access on a server without a gate`    |
 | An unknown policy or action, a policy `input` missing from the route, a credential kind no part installs | `ACCESS_REFUSED`: `Route readNote (GET /notes/:id): access refused: unknown policy`                     |
 | A cookie-accepting route outside a strict group, or listed in `csrfExempt`                               | `ACCESS_REFUSED` with `cookie route outside a strict csrf group` or `cookie route listed in csrfExempt` |
+| `oidcRoutes` registered while `createAuth` was given no `oidc` part                                      | `ACCESS_REFUSED` with `oidc part not given to createAuth`                                               |
 
 The built-in policy `auth.session` with the action `use` admits any live session: use it for routes that only need a signed-in user.
 
@@ -431,7 +432,7 @@ export async function issueKey(userId: string): Promise<string | null> {
 
 - A key is `skeld1.<16 characters>.<43 characters>`, sent as `authorization: Bearer <key>`. Show it once: auth stores only a digest, and `list` never returns it.
 - `scopes` holds 1 to 32 texts `<policy>:<action>`. A key passes a policy route only when the policy lists `api_key` and the key holds that route's scope. Scopes are checked for their grammar only: a misspelt scope issues a key that matches no route.
-- `issue` answers `issued`, `refused` (`limit`, past `maxPerUser`, or `disabled`) or `Unavailable`; `list` answers `listed`; `revoke` answers `revoked` or `absent`.
+- `issue` answers `issued`, `refused` (`limit`, past `maxPerUser`; `disabled`; or `name`, for a name that is not 1 to 64 characters of printable ASCII) or `Unavailable`; `list` answers `listed`; `revoke` answers `revoked` or `absent`.
 - Disabling a subject refuses its keys until it is enabled again; it does not revoke them.
 
 ## Accept JWTs from an external issuer

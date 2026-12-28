@@ -1,5 +1,5 @@
 // Does:  Binds database work to an owner: queries, transactions and reservations over sessions leased from the pool.
-// Holds: Every lease is released exactly once, and each failure handed to a caller writes at most one record.
+// Holds: A lease is released once, when its work settles or its owner aborts, and no call reaches its session after.
 
 import { count, end, start } from '#diag';
 import type { Infer, ObjectSchema } from '@skeld/core/schema';
@@ -189,6 +189,23 @@ async function execute(
   }
 }
 
+// Does:  Holds the values each transaction option accepts, by its name.
+const TRANSACTION_OPTIONS: ReadonlyMap<string, readonly unknown[]> = new Map<keyof TransactionOptions, unknown[]>([
+  ['isolation', [undefined, 'read committed', 'repeatable read', 'serializable']],
+  ['readOnly', [undefined, true, false]],
+]);
+
+function checkTransactionOptions(options: TransactionOptions): void {
+  if (
+    typeof options !== 'object' ||
+    options === null ||
+    Array.isArray(options) ||
+    Object.entries(options).some(([key, value]) => TRANSACTION_OPTIONS.get(key)?.includes(value) !== true)
+  ) {
+    throw new DataError('INVALID_QUERY');
+  }
+}
+
 async function acquire(work: Work): Promise<Lease<Session>> {
   try {
     return await work.internals.pool.acquire(work.owner.signal);
@@ -219,7 +236,6 @@ function queryOf(runner: Runner): Queryable['query'] {
 // Holds: A step still waiting when its signal aborts rejects CANCELLED at once and never runs; order is kept.
 function createQueue(): {
   readonly push: <R>(step: () => Promise<R>, signal: AbortSignal | null) => Promise<R>;
-  readonly drained: () => Promise<void>;
 } {
   let tail: Promise<void> = Promise.resolve();
   return {
@@ -248,7 +264,6 @@ function createQueue(): {
       });
       return promise;
     },
-    drained: () => tail,
   };
 }
 
@@ -274,7 +289,7 @@ async function runQuery(work: Work, query: Query, row: ObjectSchema | null): Pro
 
 type Phase = 'running' | 'failed' | 'aborted' | 'ended-by-text' | 'finishing';
 
-// Does:  Runs a callback in a transaction on a held session and gives the session's verdict once, before it settles.
+// Does:  Runs a callback in a transaction on a held session and gives the session up once, at the abort or at its end.
 // Holds: No commit follows a failed statement; a statement not started when the callback is seen settled fails it.
 async function transact<T>(
   work: Work,
@@ -327,15 +342,29 @@ async function transact<T>(
     return true;
   };
 
-  let aborting: Promise<boolean> | null = null;
-  const onAbort = (): void => {
-    if (phase !== 'running' && phase !== 'failed') {
+  const giveUp = async (): Promise<void> => {
+    if (phase === 'ended-by-text') {
+      settle(controlVerdict(work));
       return;
     }
-    phase = 'aborted';
-    // Why: Once the callback settles, the queued finishing step rolls back itself; a rollback behind it would wait.
+    let verdict: Verdict = 'destroy';
+    try {
+      if (await rollback()) {
+        verdict = 'return';
+      }
+    } finally {
+      settle(verdict);
+    }
+  };
+
+  let aborting: Promise<void> | null = null;
+  const onAbort = (): void => {
+    if (phase === 'running' || phase === 'failed') {
+      phase = 'aborted';
+    }
+    // Why: Once the callback settles, the queued finishing step gives up itself; a step behind it would wait.
     if (handleOpen) {
-      aborting = queue.push(rollback, null);
+      aborting = queue.push(giveUp, null);
     }
   };
   signal.addEventListener('abort', onAbort, { once: true });
@@ -391,12 +420,11 @@ async function transact<T>(
         return fail(new DataError('COMMIT_UNKNOWN'), controlVerdict(work));
       }
       if (phase === 'aborted' || (outcome.ok && signal.aborted)) {
-        const rolledBack = await (aborting ?? rollback());
-        settle(rolledBack ? 'return' : 'destroy');
+        await (aborting ?? giveUp());
         throw outcome.ok ? new DataError('CANCELLED') : outcome.error;
       }
       if (!outcome.ok || phase === 'failed') {
-        settle((await rollback()) ? 'return' : 'destroy');
+        await giveUp();
         throw outcome.ok ? new DataError('TRANSACTION_FAILED') : outcome.error;
       }
       phase = 'finishing';
@@ -408,10 +436,12 @@ async function transact<T>(
 
   async function commit(value: T): Promise<T> {
     let ended: 'committed' | 'rolled-back';
+    const before = session.status;
     try {
       ended = await cycle(work, session, signal, () => session.commit(signal));
     } catch (error) {
-      if (!(error instanceof DataError)) {
+      // Why: A session closed before the commit was sent no commit, so its CONNECTION_LOST stands.
+      if (before === 'closed' || !(error instanceof DataError)) {
         return fail(error, 'destroy');
       }
       // Why: The commit was sent, so a session lost or cancelled under it may have committed.
@@ -437,6 +467,7 @@ export function bindDatabase(internals: DatabaseInternals, owner: Owner): BoundD
   return Object.freeze({
     query: queryOf((query, row) => runQuery(work, query, row)),
     async transaction<T>(run: (tx: Queryable) => Promise<T>, options: TransactionOptions = {}): Promise<T> {
+      checkTransactionOptions(options);
       const lease = await acquire(work);
       return transact(work, lease.session, runSignal(work, lease), lease.signal, run, options, (verdict) =>
         releaseLease(lease, verdict),
@@ -449,7 +480,8 @@ export function bindDatabase(internals: DatabaseInternals, owner: Owner): BoundD
   });
 }
 
-// Does:  Lends a leased session to a callback and releases it with restore once the callback and its calls settle.
+// Does:  Lends a leased session to a callback; its release is the queue's last step, at the abort or once all settle.
+// Holds: A call made while a transaction holds the session is refused; one made before it began runs in call order.
 async function lendReserved<T>(
   work: Work,
   lease: Lease<Session>,
@@ -459,8 +491,12 @@ async function lendReserved<T>(
   const signal = runSignal(work, lease);
   const queue = createQueue();
   let handleOpen = true;
+  let transacting = false;
+  // Why: An aborted signal goes on to the queue, which rejects the call CANCELLED.
   const guarded = <R>(step: () => Promise<R>): Promise<R> =>
-    handleOpen ? queue.push(step, signal) : Promise.reject(new DataError('HANDLE_CLOSED'));
+    handleOpen && (!transacting || signal.aborted)
+      ? queue.push(step, signal)
+      : Promise.reject(new DataError('HANDLE_CLOSED'));
   const failed = (error: unknown): never => {
     const verdict = verdictAfter(work, session, error);
     applyHeld(session, verdict);
@@ -471,6 +507,9 @@ async function lendReserved<T>(
   };
 
   const script = async (text: string): Promise<void> => {
+    if (typeof text !== 'string') {
+      throw new DataError('INVALID_QUERY');
+    }
     try {
       await cycle(work, session, signal, () => session.script(text, signal));
     } catch (error) {
@@ -480,6 +519,31 @@ async function lendReserved<T>(
       failed(refuseControl());
     }
   };
+
+  // Does:  Runs a transaction as one queued step that ends when the session is given up, not when the callback settles.
+  const transaction = async <R>(inner: (tx: Queryable) => Promise<R>, options: TransactionOptions = {}): Promise<R> => {
+    checkTransactionOptions(options);
+    const running = guarded(async () => {
+      transacting = true;
+      const { promise: givenUp, resolve } = Promise.withResolvers<void>();
+      const result = transact(work, session, signal, lease.signal, inner, options, (verdict) => {
+        applyHeld(session, verdict);
+        resolve();
+      });
+      await givenUp;
+      transacting = false;
+      // Why: Returned bare, the promise would be awaited here and hold the queue until the callback settles.
+      return { result };
+    });
+    return (await running).result;
+  };
+
+  let returned: Promise<void> | null = null;
+  const giveBack = (): Promise<void> => {
+    returned ??= queue.push(async () => releaseLease(lease, 'restore'), null);
+    return returned;
+  };
+  const onAbort = (): void => void giveBack();
 
   const connection: ReservedConnection = Object.freeze({
     query: queryOf((query, row) =>
@@ -491,18 +555,19 @@ async function lendReserved<T>(
         }
       }),
     ),
-    transaction: <R>(inner: (tx: Queryable) => Promise<R>, options: TransactionOptions = {}): Promise<R> =>
-      guarded(() =>
-        transact(work, session, signal, lease.signal, inner, options, (verdict) => applyHeld(session, verdict)),
-      ),
+    transaction,
     script: (text: string): Promise<void> => guarded(() => script(text)),
   });
 
+  signal.addEventListener('abort', onAbort, { once: true });
+  if (signal.aborted) {
+    onAbort();
+  }
   try {
     return await Promise.try(run, connection);
   } finally {
     handleOpen = false;
-    await queue.drained();
-    releaseLease(lease, 'restore');
+    signal.removeEventListener('abort', onAbort);
+    await giveBack();
   }
 }
