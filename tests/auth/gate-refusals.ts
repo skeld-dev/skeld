@@ -136,7 +136,6 @@ async function missingAndInvalid(c: Ctx): Promise<void> {
   const invalidBearers: [string, string][] = [
     ['a Basic scheme', 'Basic YWxpY2U6eA=='],
     ['an empty token', 'Bearer '],
-    ['a lower-case scheme', `bearer ${key}`],
     ['a token with a space', 'Bearer a b'],
     ['a token outside b64token', 'Bearer {x}'],
     ['4,097 characters', `Bearer ${'a'.repeat(4097)}`],

@@ -3,6 +3,7 @@
 
 import { end, start } from '#diag';
 import type { AuthorizeOutcome, GateFinding, GateInput, GateRequest, GateRoute } from '@skeld/core/gate';
+import type { Logger } from '@skeld/core/log';
 import { boolean, type Schema } from '@skeld/core/schema';
 import { AuthError } from '../auth-error/auth-error.ts';
 import type { LimitRule } from '../limit/types.ts';
@@ -228,10 +229,11 @@ function inputValues(sources: ReadonlyMap<string, (typeof PARTS)[number]>, input
   return Object.freeze(values);
 }
 
-// Does:  One authorize call's shared deadline: the signal its callbacks get and the step that races each against it.
+// Does:  One authorize call's shared deadline, with the signal and log its callbacks get and the step that races each.
 interface Run {
   readonly principal: Principal;
   readonly signal: AbortSignal;
+  readonly log: Logger;
   step(callback: CallbackName, call: () => unknown): Promise<unknown>;
   malformed(callback: CallbackName): AuthError;
 }
@@ -254,6 +256,7 @@ function startRun(principal: Principal, request: GateRequest, events: AuthEvents
   return {
     principal,
     signal: AbortSignal.any([request.signal, controller.signal]),
+    log: request.log,
     async step(callback, call) {
       try {
         const value = await Promise.race([Promise.try(call), expiry.promise]);
@@ -281,8 +284,8 @@ async function loadStage(policy: CheckedPolicy, run: Run, input: object): Promis
   if (load === null) {
     return { value: null };
   }
-  const { principal, signal } = run;
-  const resource = await run.step('policy.load', () => load({ principal, input, signal }));
+  const { principal, signal, log } = run;
+  const resource = await run.step('policy.load', () => load({ principal, input, signal, log }));
   if (resource === LATE) {
     return { done: REFUSE_UNAVAILABLE };
   }
@@ -303,8 +306,8 @@ async function tenantStage(policy: CheckedPolicy, run: Run, resource: unknown): 
   if (typeof tenant !== 'string' || tenant.length < 1 || tenant.length > MAX_TENANT_UNITS) {
     throw run.malformed('policy.tenant');
   }
-  const { principal, signal } = run;
-  const belongs = await run.step('policy.tenant', () => member({ principal, tenant, resource, signal }));
+  const { principal, signal, log } = run;
+  const belongs = await run.step('policy.tenant', () => member({ principal, tenant, resource, signal, log }));
   if (belongs === LATE) {
     return { done: REFUSE_UNAVAILABLE };
   }
@@ -335,8 +338,8 @@ function bindAction(
         return named.done;
       }
       const tenant = named.value;
-      const { signal } = run;
-      const allowed = await run.step('policy.action', () => rule({ principal, resource, tenant, signal }));
+      const { signal, log } = run;
+      const allowed = await run.step('policy.action', () => rule({ principal, resource, tenant, signal, log }));
       if (allowed === LATE) {
         return REFUSE_UNAVAILABLE;
       }

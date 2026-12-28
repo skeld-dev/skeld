@@ -1,5 +1,5 @@
 // Does:  Defines createClient: one typed call per route, built from the same contract the server uses.
-// Holds: A response body is read within its status's byte limit and checked against its schema before it is returned.
+// Holds: A body is read within its status's byte limit; a declared status returns a checked body or a declared null.
 
 import { end, event, track } from '#diag';
 import { derivedBodyCap } from '../compile/body-cap.ts';
@@ -47,6 +47,8 @@ interface ResponseValidator {
   readonly check: Check;
   readonly finish: Finish | null;
 }
+
+type ResponseValidators = ReadonlyMap<number, ResponseValidator | null>;
 
 interface ResponseLimits {
   readonly byStatus: ReadonlyMap<number, number>;
@@ -261,12 +263,15 @@ function buildHeaders(route: RouteDefinition, input: CallValues | undefined): He
   }
 }
 
-function compileResponseValidators(route: RouteDefinition): ReadonlyMap<number, ResponseValidator> {
-  const validators = new Map<number, ResponseValidator>();
+// Does:  Maps each declared status to its validator, or to null when it is declared to have no body.
+function compileResponseValidators(route: RouteDefinition): ResponseValidators {
+  const validators = new Map<number, ResponseValidator | null>();
   for (const key of Object.keys(route.responses)) {
     const status = Number(key);
     const schema = route.responses[status];
-    if (schema !== null && schema !== undefined) {
+    if (schema === null || schema === undefined) {
+      validators.set(status, null);
+    } else {
       // Why: The closure check, not the generated one, so the client runs where code generation is forbidden.
       validators.set(status, { schema, check: compileCheck(schema), finish: compileFinish(schema, 'raw') });
     }
@@ -331,12 +336,12 @@ async function redirectError(target: string, response: Response): Promise<HttpEr
   return new HttpError(null, 'REDIRECT_NOT_SUPPORTED', message);
 }
 
-// Does:  Refuses a redirect, else reads the body within its status's byte limit and checks it against its schema.
+// Does:  Refuses a redirect, else reads the body within its status's byte limit and returns what the status declares.
 async function receive(
   response: Response,
   target: string,
   limits: ResponseLimits,
-  validators: ReadonlyMap<number, ResponseValidator>,
+  validators: ResponseValidators,
   caller: AbortSignal | undefined,
   deadline: AbortSignal | null,
 ): Promise<ReceivedResult> {
@@ -345,6 +350,7 @@ async function receive(
   }
   const limit = limits.byStatus.get(response.status) ?? limits.fallback;
   const read = await readResponseBody(response, limit);
+  const validator = validators.get(response.status);
   switch (read.kind) {
     case 'read-failed':
       throw callFailure(target, read.cause, abortedError(caller, deadline));
@@ -355,17 +361,21 @@ async function receive(
         'RESPONSE_TOO_LARGE',
         `${target} answered ${response.status} with a body over the limit of ${limit} bytes`,
       );
-    case 'too-deep':
-      event('client.error', 'INVALID_RESPONSE');
-      throw new HttpError(
-        null,
-        'INVALID_RESPONSE',
-        `${target} answered ${response.status} with a body nested deeper than ${MAX_JSON_DEPTH}`,
-      );
     default:
       break;
   }
-  const validator = validators.get(response.status);
+  // Why: The body was still read, within its limit, so the connection stays reusable; none of it is handed over.
+  if (validator === null) {
+    return { status: response.status, headers: response.headers, body: null };
+  }
+  if (read.kind === 'too-deep') {
+    event('client.error', 'INVALID_RESPONSE');
+    throw new HttpError(
+      null,
+      'INVALID_RESPONSE',
+      `${target} answered ${response.status} with a body nested deeper than ${MAX_JSON_DEPTH}`,
+    );
+  }
   if (validator !== undefined) {
     const body = validateResponse(validator, target, response.status, read);
     return { status: response.status, headers: response.headers, body };

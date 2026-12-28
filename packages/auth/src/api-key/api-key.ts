@@ -35,6 +35,7 @@ const INVALID: BearerVerdict = Object.freeze({ kind: 'invalid' });
 const VERIFY_UNAVAILABLE: BearerVerdict = Object.freeze({ kind: 'unavailable' });
 const REVOKED = Object.freeze({ kind: 'revoked' as const });
 const ABSENT = Object.freeze({ kind: 'absent' as const });
+const NAME_REFUSED = Object.freeze({ kind: 'refused' as const, reason: 'name' as const });
 
 interface Attached {
   readonly deps: PartDeps;
@@ -159,7 +160,7 @@ export function apiKeys(options?: ApiKeyOptions): ApiKeys {
       const { deps, maxPerUser } = use();
       checkKeys(input, ISSUE_KEYS);
       const userId = checkUserId(input.userId);
-      const name = checked(input.name, typeof input.name === 'string' && NAME.test(input.name));
+      const name = checked(input.name, typeof input.name === 'string');
       const given: unknown = input.scopes;
       const scopes = checked(
         input.scopes,
@@ -172,6 +173,9 @@ export function apiKeys(options?: ApiKeyOptions): ApiKeys {
       const seconds = input.expiresInSeconds;
       if (seconds !== undefined && !isInteger(seconds, MIN_EXPIRY_SECONDS, MAX_EXPIRY_SECONDS)) {
         throw new AuthError('INVALID_INPUT');
+      }
+      if (!NAME.test(name)) {
+        return NAME_REFUSED;
       }
       const keyId = randomBytes(ID_BYTES).toString('base64url');
       const secret = randomBytes(SECRET_BYTES);
@@ -229,7 +233,10 @@ export function apiKeys(options?: ApiKeyOptions): ApiKeys {
       const { deps } = use();
       checkKeys(input, REVOKE_KEYS);
       const userId = checkUserId(input.userId);
-      const keyId = checked(input.keyId, typeof input.keyId === 'string' && KEY_ID.test(input.keyId));
+      const keyId = checked(input.keyId, typeof input.keyId === 'string');
+      if (!KEY_ID.test(keyId)) {
+        return ABSENT;
+      }
       let done: Awaited<ReturnType<typeof deps.store.apiKeyRevoke>>;
       try {
         done = await deps.store.apiKeyRevoke({ userId, keyId });

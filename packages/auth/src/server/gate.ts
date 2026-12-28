@@ -19,11 +19,14 @@ import { OptionFault } from './option-fault.ts';
 import { checkOptions } from './options.ts';
 import type { AuthAccessOf, AuthOptions } from './types.ts';
 
+const OIDC_ROUTES: readonly GateRoute['info'][] = [
+  { name: 'authOidcStart', ...oidcRoutes.authOidcStart },
+  { name: 'authOidcCallback', ...oidcRoutes.authOidcCallback },
+];
 // Why: Auth's public routes that read the session cookie; core cannot see that they do, so the gate checks their group.
 const COOKIE_ROUTES: readonly GateRoute['info'][] = [
   { name: 'authSessionClear', ...sessionRoutes.authSessionClear },
-  { name: 'authOidcStart', ...oidcRoutes.authOidcStart },
-  { name: 'authOidcCallback', ...oidcRoutes.authOidcCallback },
+  ...OIDC_ROUTES,
 ];
 
 const ATTACH_FINDINGS: { readonly [K in Exclude<AttachResult['kind'], 'attached'>]: string } = Object.freeze({
@@ -44,10 +47,8 @@ function step<T>(run: () => T): T {
   }
 }
 
-function isCookieRoute(info: GateRoute['info']): boolean {
-  return COOKIE_ROUTES.some(
-    (route) => route.name === info.name && route.method === info.method && route.path === info.path,
-  );
+function isOneOf(routes: readonly GateRoute['info'][], info: GateRoute['info']): boolean {
+  return routes.some((route) => route.name === info.name && route.method === info.method && route.path === info.path);
 }
 
 // Does:  Runs every callback concurrently and rejects with all of their failures once each has settled.
@@ -65,6 +66,7 @@ export function createGate<G extends AuthAccessOf<never>>(
   sessions: PartSessions,
 ): Gate<G> {
   let routes: RouteBinder | null = null;
+  let oidcAttached = false;
   return Object.freeze({
     async boot(context: GateBoot): Promise<void> {
       if (!centre.claim()) {
@@ -124,6 +126,7 @@ export function createGate<G extends AuthAccessOf<never>>(
         const apiKeys = step(() => checked.apiKeys?.attach(deps) ?? null);
         const jwt = step(() => checked.jwt?.attach(deps) ?? null);
         step(() => checked.oidc?.attach(deps));
+        oidcAttached = checked.oidc !== null;
         const dispose = release;
         context.onClose(() => {
           centre.close();
@@ -156,14 +159,17 @@ export function createGate<G extends AuthAccessOf<never>>(
 
     bind(route: GateRoute): RouteGate<Principal> | GateFinding | null {
       const { access, csrf, info } = route;
-      if (access === 'public' && isCookieRoute(info) && csrf.exempt) {
+      if (access === 'public' && isOneOf(COOKIE_ROUTES, info) && csrf.exempt) {
         return { finding: 'cookie route listed in csrfExempt' };
       }
-      if (access === 'public' && isCookieRoute(info) && !csrf.strict) {
+      if (access === 'public' && isOneOf(COOKIE_ROUTES, info) && !csrf.strict) {
         return { finding: 'cookie route outside a strict csrf group' };
       }
       if (routes === null) {
         throw new AuthError('NOT_READY');
+      }
+      if (access === 'public' && isOneOf(OIDC_ROUTES, info) && !oidcAttached) {
+        return { finding: 'oidc part not given to createAuth' };
       }
       return routes(route);
     },

@@ -204,9 +204,10 @@ export type AuthorHeaderName<N extends string> = N extends unknown
 
 /**
  * Response headers to set, by name.
+ * A key whose value is `undefined` sets nothing.
  * A `ReservedHeaderName` (framing, connection, `set-cookie`, `access-control-*`, `x-request-id`) fails to compile as a lower-case key; in any letter case at runtime it is answered with the fixed 500.
  */
-export type OutgoingHeaders = { readonly [name: string]: string | number | readonly string[] } & {
+export type OutgoingHeaders = { readonly [name: string]: string | number | readonly string[] | undefined } & {
   readonly [K in ReservedHeaderName]?: never;
 };
 
@@ -270,7 +271,7 @@ export type RouteReply<R extends RouteDefinition> = {
 
 /**
  * The function that serves one route of a contract.
- * A thrown value goes to the scope's error handlers; with none, an `HttpError` is written as its error body and anything else as 500 `INTERNAL`.
+ * A thrown value other than a fault skeld raised goes to the scope's error handlers; with none, an `HttpError` is written as its error body and anything else as 500 `INTERNAL`.
  */
 export type Handler<C extends ContractRoutes, K extends keyof C> = (
   request: RouteRequest<C[K]>,
@@ -401,7 +402,7 @@ export interface ValidatedContext extends RequestContext {
   readonly body: unknown;
 }
 
-/** What an `onSend` hook receives. */
+/** What an `onSend` hook receives, before the response head is finished: a header or cookie set here is sent. */
 export interface ResponseContext {
   /** The matched route. */
   readonly route: RouteInfo;
@@ -488,8 +489,9 @@ export type OnRequestHook = (context: RequestContext) => void | Promise<void>;
  */
 export type PreHandlerHook = (context: ValidatedContext) => void | Promise<void>;
 /**
- * A hook that observes the serialized payload before it is written; it can set headers but never change the payload.
- * Its return value is ignored; a throw goes to the error path.
+ * A hook that observes every reply the route's handler returns before it is written; it can set headers, never change the payload.
+ * The payload is the serialized text, `''` without a body; a throw takes the error path.
+ * It does not run for a hook's `context.send`, an error body, a refusal or a timeout.
  */
 export type OnSendHook = (context: ResponseContext, payload: string) => void | Promise<void>;
 /**
@@ -498,7 +500,7 @@ export type OnSendHook = (context: ResponseContext, payload: string) => void | P
  */
 export type OnResponseHook = (context: CompletedContext) => void | Promise<void>;
 /**
- * A hook that observes a failed request's error before the error handlers run.
+ * A hook that observes a failed request's error, a fault skeld raised included, before the error handlers run.
  * It cannot change the reply; a throw is logged as `skeld.hook.error`.
  */
 export type OnErrorHook = (context: ErrorContext, error: unknown) => void | Promise<void>;
@@ -506,6 +508,7 @@ export type OnErrorHook = (context: ErrorContext, error: unknown) => void | Prom
 /**
  * Turns a thrown value into the `HttpError` written to the client.
  * The nearest scope's handler runs first and a value it throws goes to the parent's; a result that is not an `HttpError` with a status is written as 500 `INTERNAL`.
+ * A fault skeld raised, such as a response mismatch or a refused redirect, never reaches it and is always the fixed 500.
  */
 export type ErrorHandler = (error: unknown, context: ErrorContext) => HttpError | Promise<HttpError>;
 

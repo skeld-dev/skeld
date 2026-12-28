@@ -16,7 +16,7 @@ export interface AnyPolicy {
 | `name`    | The policy's name.    |
 | `options` | The policy's options. |
 
-Source: `packages/auth/src/policy/types.ts:128`
+Source: `packages/auth/src/policy/types.ts:132`
 
 ## ApiKeyPrincipal
 
@@ -38,7 +38,7 @@ export interface ApiKeyPrincipal {
 | `keyId`  | The key's id.                               |
 | `scopes` | The key's scopes, each `<policy>:<action>`. |
 
-Source: `packages/auth/src/policy/types.ts:24`
+Source: `packages/auth/src/policy/types.ts:25`
 
 ## CredentialKind
 
@@ -48,7 +48,7 @@ A credential kind a policy may accept.
 export type CredentialKind = 'session' | 'api_key' | 'jwt';
 ```
 
-Source: `packages/auth/src/policy/types.ts:50`
+Source: `packages/auth/src/policy/types.ts:51`
 
 ## DefinePolicy
 
@@ -63,7 +63,7 @@ export type DefinePolicy = <const N extends string, I extends { readonly [key: s
 ) => Policy<N, I, R, K>;
 ```
 
-Source: `packages/auth/src/policy/types.ts:139`
+Source: `packages/auth/src/policy/types.ts:143`
 
 ## Grant
 
@@ -89,7 +89,7 @@ export interface Grant<N, K, R> {
 | `resource`  | The resource the policy loaded; without `load` its value is `null` and its type is `unknown`. |
 | `requestId` | The id of the request it was issued in.                                                       |
 
-Source: `packages/auth/src/policy/types.ts:53`
+Source: `packages/auth/src/policy/types.ts:54`
 
 ## JwtPrincipal
 
@@ -113,7 +113,7 @@ export interface JwtPrincipal {
 | `userId`  | The user the application's map named, or `null`. |
 | `claims`  | The token's verified claims.                     |
 
-Source: `packages/auth/src/policy/types.ts:36`
+Source: `packages/auth/src/policy/types.ts:37`
 
 ## Policy
 
@@ -136,7 +136,7 @@ export interface Policy<N extends string, I extends { readonly [key: string]: Sc
 | `options`   | The policy's options as given.                                              |
 | `operation` | Wraps a body that may run only with a live grant of this policy and action. |
 
-Source: `packages/auth/src/policy/types.ts:111`
+Source: `packages/auth/src/policy/types.ts:115`
 
 ## PolicyOptions
 
@@ -153,6 +153,7 @@ export interface PolicyOptions<I extends { readonly [key: string]: Schema }, R, 
     readonly principal: Principal;
     readonly input: { readonly [P in keyof I]: Infer<I[P]> };
     readonly signal: AbortSignal;
+    readonly log: Logger;
   }) => R | null | undefined | Promise<R | null | undefined>;
   readonly tenant?: {
     /** The resource's tenant name, 1 to 128 characters. */
@@ -163,6 +164,7 @@ export interface PolicyOptions<I extends { readonly [key: string]: Schema }, R, 
       readonly tenant: string;
       readonly resource: R;
       readonly signal: AbortSignal;
+      readonly log: Logger;
     }) => boolean | Promise<boolean>;
   };
   readonly actions: {
@@ -171,6 +173,7 @@ export interface PolicyOptions<I extends { readonly [key: string]: Schema }, R, 
       readonly resource: R;
       readonly tenant: string | null;
       readonly signal: AbortSignal;
+      readonly log: Logger;
     }) => boolean | Promise<boolean>;
   };
   readonly denial?: 'forbidden' | 'not_found';
@@ -187,7 +190,7 @@ export interface PolicyOptions<I extends { readonly [key: string]: Schema }, R, 
 | `actions`     | One rule per action; only `true` admits.                                                           |
 | `denial`      | How a refused action answers: 403, or 404 as if the resource were absent (default `'forbidden'`).  |
 
-Source: `packages/auth/src/policy/types.ts:72`
+Source: `packages/auth/src/policy/types.ts:73`
 
 ## Principal
 
@@ -197,7 +200,7 @@ Who a request's credential resolved to: a session, an API key or an external JWT
 export type Principal = SessionPrincipal | ApiKeyPrincipal | JwtPrincipal;
 ```
 
-Source: `packages/auth/src/policy/types.ts:9`
+Source: `packages/auth/src/policy/types.ts:10`
 
 ## SessionPrincipal
 
@@ -219,7 +222,7 @@ export interface SessionPrincipal {
 | `createdAt` | When the session was first issued, in epoch milliseconds.                                       |
 | `expiresAt` | When the session ends without further renewal, judged at this admission, in epoch milliseconds. |
 
-Source: `packages/auth/src/policy/types.ts:12`
+Source: `packages/auth/src/policy/types.ts:13`
 
 ## definePolicy
 

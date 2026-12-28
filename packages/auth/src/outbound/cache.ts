@@ -46,7 +46,7 @@ function createCache<T>() {
     return entry;
   };
 
-  const refresh = (entry: Entry<T>, url: ConfiguredUrl, parse: Parse<T>): Promise<Cached<T>> => {
+  const refresh = (entry: Entry<T>, url: ConfiguredUrl, parse: Parse<T>, onFailed?: () => void): Promise<Cached<T>> => {
     const sentAt = now();
     const flight = fetchJson({ url })
       .then((fetched): Cached<T> => {
@@ -56,6 +56,7 @@ function createCache<T>() {
             return { kind: 'unavailable', reason: 'bound' };
           }
           entry.failedUntil = now() + COOLDOWN_MS;
+          onFailed?.();
           return { kind: 'unavailable', reason: 'fetch' };
         }
         const value = parse(fetched.body);
@@ -77,7 +78,7 @@ function createCache<T>() {
 
   return {
     // Does:  Answers the fresh value, or joins or starts the one fetch for the URL unless its failure cooldown runs.
-    get(url: ConfiguredUrl, parse: Parse<T>): Promise<Cached<T>> {
+    get(url: ConfiguredUrl, parse: Parse<T>, onFailed?: () => void): Promise<Cached<T>> {
       const entry = entryOf(url);
       const at = now();
       if (entry.value !== null && at < entry.freshUntil) {
@@ -89,7 +90,7 @@ function createCache<T>() {
       if (at < entry.failedUntil) {
         return Promise.resolve({ kind: 'unavailable', reason: entry.value === null ? 'fetch' : 'stale' });
       }
-      return refresh(entry, url, parse);
+      return refresh(entry, url, parse, onFailed);
     },
 
     // Does:  Joins the running fetch or starts one ahead of expiry; null while either cooldown runs.
@@ -112,20 +113,26 @@ function createCache<T>() {
 const configs = createCache<ProviderConfig>();
 const keySets = createCache<KeySet>();
 
-// Does:  Reads a provider's checked configuration; onRefused hears the reason once for each fetched document refused.
+// Does:  Reads a provider's checked configuration; onRefused hears a refused document, onFailed a failed fetch.
+// Holds: Each is called once per fetch sent, by the call that sent it; a cooldown or a joined fetch calls neither.
 export function readProviderConfig(
   url: ConfiguredUrl,
   issuer: string,
   onRefused: (reason: ProviderRefusal) => void,
+  onFailed: () => void,
 ): Promise<Cached<ProviderConfig>> {
-  return configs.get(url, (body) => {
-    const verdict = parseDiscovery(body, issuer);
-    if (verdict.kind === 'refused') {
-      onRefused(verdict.reason);
-      return null;
-    }
-    return verdict.config;
-  });
+  return configs.get(
+    url,
+    (body) => {
+      const verdict = parseDiscovery(body, issuer);
+      if (verdict.kind === 'refused') {
+        onRefused(verdict.reason);
+        return null;
+      }
+      return verdict.config;
+    },
+    onFailed,
+  );
 }
 
 // Does:  Finds a key by kid in the URL's fresh key set; an unknown kid may force one shared refresh first.

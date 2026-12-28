@@ -211,7 +211,11 @@ async function scopeCases({ label, app }: Context): Promise<void> {
   ];
   await series(bad, async ([name, input]) => {
     const outcome = await rejection(() => app.keys.issue({ userId: 'bounds', scopes: ['docs:read'], ...input }));
-    report.check(`${label} issue with ${name}: INVALID_INPUT`, outcome === 'INVALID_INPUT: invalid input', outcome);
+    const expected =
+      input.expiresInSeconds === undefined
+        ? 'resolved {"kind":"refused","reason":"name"}'
+        : 'INVALID_INPUT: invalid input';
+    report.check(`${label} issue with ${name}: ${expected}`, outcome === expected, outcome);
   });
   const ok = await Promise.all([
     app.keys.issue({ userId: 'bounds', name: 'n'.repeat(64), scopes: ['docs:read'] }),

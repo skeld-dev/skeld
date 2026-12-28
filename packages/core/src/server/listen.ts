@@ -1,5 +1,5 @@
 // Does:  Creates the node:http server with every limit written out, and wraps its listen and close.
-// Holds: Every timeout, size and count bound of node:http and its sockets is written here; insecureHTTPParser is off.
+// Holds: Every node:http and socket bound is written here; close resolves after every accepted socket has closed.
 
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
@@ -96,15 +96,17 @@ export function createHttpServer(
   server.on('checkContinue', admit);
   // Why: Node's own reply to a parser fault would go out ahead of a response still owed (RFC 9112 section 9.3.2).
   server.on('clientError', (error, socket) => answerParserFault(error, socket, connections));
-  // Why: Node frees a CONNECT socket's parser, which takes it off the list closeAllConnections walks.
-  const connectSockets = new Set<Socket>();
+  // Why: closeAllConnections skips a CONNECT socket, whose parser Node freed, and does not tell when sockets close.
+  const sockets = new Set<Socket>();
+  server.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+  });
   server.on('connect', (request: IncomingMessage) => {
     const { socket } = request;
     // Why: Node takes its own error and timeout listeners off a CONNECT socket, so a reset would go uncaught.
     socket.on('error', () => socket.destroy());
     socket.on('timeout', () => closeIfStalled(socket));
-    connectSockets.add(socket);
-    socket.once('close', () => connectSockets.delete(socket));
     refuseConnect(request, connections);
   });
   // Why: The socket timer is armed per request, so a connection awaiting its headers is left to headersTimeout.
@@ -172,15 +174,18 @@ export function createHttpServer(
       // Why: In-flight requests get closeTimeoutMs to finish before every remaining connection is cut.
       const timer = setTimeout(() => {
         event('close.forced');
-        server.closeAllConnections();
-        for (const socket of connectSockets) {
+        for (const socket of sockets) {
           socket.destroy();
         }
       }, timeoutMs);
       server.close(() => {
         clearTimeout(timer);
-        end(span);
-        resolve();
+        // Why: Node calls this before a destroyed socket emits close, which is what records its unfinished response.
+        const closing = Array.from(sockets, (socket) => new Promise((done) => socket.once('close', done)));
+        void Promise.all(closing).then(() => {
+          end(span);
+          resolve();
+        });
       });
       // Why: server.close stops accepting but leaves idle keep-alive sockets open, so they are closed at once.
       server.closeIdleConnections();

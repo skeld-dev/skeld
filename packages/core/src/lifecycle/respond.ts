@@ -1,5 +1,5 @@
 // Does:  Serializes the handler's reply for its declared status, runs the onSend hooks and writes it.
-// Holds: Only the serializer's text is written; a schema mismatch becomes the fixed 500 and no hook replaces it.
+// Holds: Only the serializer's text is written; no onSend hook replaces it or misses a reply, even one with no body.
 
 import type { OutgoingHttpHeaders } from 'node:http';
 import { contain, end, event, next, payload, start, wrote } from '#diag';
@@ -33,6 +33,7 @@ function writePayload(exchange: Exchange, status: number, serialized: string): v
   if (exchange.state !== 'running') {
     return;
   }
+  payload(status, serialized);
   exchange.stage = next(exchange.stage, 'req.respond.write');
   try {
     const { runtime } = exchange;
@@ -92,25 +93,17 @@ function writeEmpty(exchange: Exchange, status: number): void {
   settle(exchange, 'written');
 }
 
-// Does:  Shows the serialized text to the onSend hooks, then writes it; whatever a hook returns is ignored.
-function sendThrough(exchange: Exchange, status: number, serialized: string): void {
-  const hooks = exchange.route.hooks.onSend;
-  if (hooks.length === 0) {
-    payload(status, serialized);
-    writePayload(exchange, status, serialized);
-    return;
-  }
+// Does:  Shows a reply's text to the route's onSend hooks, then calls write; whatever a hook returns is ignored.
+// Holds: Called only for a route with an onSend hook, before the head is finished, so what a hook sets is sent.
+function sendThrough(exchange: Exchange, status: number, text: string, write: () => void): void {
   const context = new ResponseContextRecord(exchange, status);
   contain('response', context);
   exchange.stage = next(exchange.stage, 'req.hook.on_send');
   runStage(
     exchange,
-    hooks,
-    (hook) => hook(context, serialized),
-    () => {
-      payload(status, serialized);
-      writePayload(exchange, status, serialized);
-    },
+    exchange.route.hooks.onSend,
+    (hook) => hook(context, text),
+    write,
     (error) => {
       fail(exchange, error);
     },
@@ -149,10 +142,15 @@ export function respond(exchange: Exchange, reply: RuntimeReply): void {
     fail(exchange, error);
     return;
   }
+  const observed = exchange.route.hooks.onSend.length > 0;
   const serialize = start('req.respond.serialize');
   if (serializer === null) {
     end(serialize);
-    writeEmpty(exchange, status);
+    if (observed) {
+      sendThrough(exchange, status, '', () => writeEmpty(exchange, status));
+    } else {
+      writeEmpty(exchange, status);
+    }
     return;
   }
   let written: string | number;
@@ -171,5 +169,10 @@ export function respond(exchange: Exchange, reply: RuntimeReply): void {
     fail(exchange, mismatch(serializer.refusals[written]));
     return;
   }
-  sendThrough(exchange, status, written);
+  const text = written;
+  if (observed) {
+    sendThrough(exchange, status, text, () => writePayload(exchange, status, text));
+  } else {
+    writePayload(exchange, status, text);
+  }
 }

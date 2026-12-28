@@ -2,14 +2,22 @@
 
 ## CallInput
 
-What a route call takes: each request part the route declares, in its JSON form.
+What a route call takes: each declared request part in its JSON form; a query or headers with no required field may be left out.
 
 ```ts
 export type CallInput<R extends RouteDefinition> = (R extends { readonly params: infer S extends Schema }
   ? { readonly params: Wire<S> }
   : unknown) &
-  (R extends { readonly query: infer S extends Schema } ? { readonly query: Wire<S> } : unknown) &
-  (R extends { readonly headers: infer S extends Schema } ? { readonly headers: Wire<S> } : unknown) &
+  (R extends { readonly query: infer S extends Schema }
+    ? Record<never, never> extends Wire<S>
+      ? { readonly query?: Wire<S> }
+      : { readonly query: Wire<S> }
+    : unknown) &
+  (R extends { readonly headers: infer S extends Schema }
+    ? Record<never, never> extends Wire<S>
+      ? { readonly headers?: Wire<S> }
+      : { readonly headers: Wire<S> }
+    : unknown) &
   (R extends { readonly body: infer S extends Schema } ? { readonly body: Wire<S> } : unknown);
 ```
 
@@ -37,7 +45,7 @@ Source: `packages/core/src/client/types.ts:34`
 
 What a route call resolves with: the status, the headers and the body.
 
-For a status the contract declares with a schema the body has passed its check; for any other it is unchecked.
+A status declared with a schema has a checked body, one declared `null` has `null`; any other body is unchecked.
 
 ```ts
 export type CallResult<R extends RouteDefinition> =
@@ -61,7 +69,7 @@ export type CallResult<R extends RouteDefinition> =
 | `headers` | The response headers.                                                                          |
 | `body`    | The response body; for a status the contract does not declare, unchecked JSON, text or `null`. |
 
-Source: `packages/core/src/client/types.ts:476`
+Source: `packages/core/src/client/types.ts:484`
 
 ## Client
 
@@ -71,7 +79,7 @@ A typed client: one `RouteCall` per route name of the contract.
 export type Client<C extends ContractRoutes> = { readonly [K in keyof C]: RouteCall<C[K]> };
 ```
 
-Source: `packages/core/src/client/types.ts:506`
+Source: `packages/core/src/client/types.ts:516`
 
 ## ClientCredential
 
@@ -537,7 +545,7 @@ Source: `packages/core/src/client/types.ts:62`
 
 The function a client gives for one route.
 
-It resolves for every status from 200 to 599; it rejects with HttpError `NETWORK`, `TIMEOUT`, `INVALID_RESPONSE` or `RESPONSE_TOO_LARGE`.
+It resolves for every status from 200 to 599 but a redirect (301, 302, 303, 307, 308); `createClient` lists the codes it rejects with.
 
 ```ts
 export type RouteCall<R extends RouteDefinition> = R extends
@@ -545,11 +553,13 @@ export type RouteCall<R extends RouteDefinition> = R extends
   | { readonly query: Schema }
   | { readonly headers: Schema }
   | { readonly body: Schema }
-  ? (input: CallInput<R>, options?: CallOptions) => Promise<CallResult<R>>
+  ? Record<never, never> extends CallInput<R>
+    ? (input?: CallInput<R>, options?: CallOptions) => Promise<CallResult<R>>
+    : (input: CallInput<R>, options?: CallOptions) => Promise<CallResult<R>>
   : (input?: Empty, options?: CallOptions) => Promise<CallResult<R>>;
 ```
 
-Source: `packages/core/src/client/types.ts:497`
+Source: `packages/core/src/client/types.ts:505`
 
 ## createClient
 
@@ -567,4 +577,4 @@ createClient(defineContract({ health: { method: 'GET', path: '/health', response
 });
 ```
 
-Source: `packages/core/src/client/client.ts:460`
+Source: `packages/core/src/client/client.ts:470`

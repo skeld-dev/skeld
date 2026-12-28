@@ -22,7 +22,7 @@ export interface ApiKeyInfo {
 | `createdAt` | When it was issued, in epoch milliseconds.                   |
 | `expiresAt` | When it expires, in epoch milliseconds, or `null` for never. |
 
-Source: `packages/auth/src/api-key/types.ts:42`
+Source: `packages/auth/src/api-key/types.ts:45`
 
 ## ApiKeyOptions
 
@@ -44,7 +44,7 @@ Source: `packages/auth/src/api-key/types.ts:9`
 
 The API-key part given to `createAuth`, with its trusted server-side administration calls; there are no key routes.
 
-Each call rejects AuthError `INVALID_INPUT` for an input out of bounds, `NOT_READY` before `listen` and `CLOSED` after.
+Each call rejects AuthError `INVALID_INPUT` for an input out of bounds, except the text of a name or key id, `NOT_READY` before `listen` and `CLOSED` after.
 
 ```ts
 export interface ApiKeys extends ApiKeyPart {
@@ -55,7 +55,7 @@ export interface ApiKeys extends ApiKeyPart {
     readonly expiresInSeconds?: number;
   }): Promise<
     | { readonly kind: 'issued'; readonly key: Secret<string>; readonly info: ApiKeyInfo }
-    | { readonly kind: 'refused'; readonly reason: 'limit' | 'disabled' }
+    | { readonly kind: 'refused'; readonly reason: 'limit' | 'disabled' | 'name' }
     | Unavailable
   >;
   list(input: {
@@ -68,11 +68,11 @@ export interface ApiKeys extends ApiKeyPart {
 }
 ```
 
-| Field    | Summary                                                        |
-| -------- | -------------------------------------------------------------- |
-| `issue`  | Issues a key; the secret appears only in the `issued` outcome. |
-| `list`   | Lists a user's unexpired keys.                                 |
-| `revoke` | Revokes one of a user's keys.                                  |
+| Field    | Summary                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| `issue`  | Issues a key; the secret appears only in the `issued` outcome.                                 |
+| `list`   | Lists a user's unexpired keys.                                                                 |
+| `revoke` | Revokes one of a user's keys; `absent` for a key id the user does not hold, whatever its text. |
 
 Source: `packages/auth/src/api-key/types.ts:18`
 
@@ -90,4 +90,4 @@ export function apiKeys(options?: ApiKeyOptions): ApiKeys;
 const keys = apiKeys({ maxPerUser: 20 });
 ```
 
-Source: `packages/auth/src/api-key/api-key.ts:93`
+Source: `packages/auth/src/api-key/api-key.ts:94`

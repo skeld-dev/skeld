@@ -326,10 +326,18 @@ export function createPool<S extends Session>(
     await until(() => live.size === 0 && connecting === 0, null);
   }
 
+  // Why: A lost session stays held until its callback gives it up, though it is open no longer.
+  function checkedOut(): number {
+    return held
+      .values()
+      .filter((entry) => live.has(entry))
+      .toArray().length;
+  }
+
   return {
     open,
     acquire,
-    stats: () => ({ open: live.size, checkedOut: held.size, waiting: waiters.size }),
+    stats: () => ({ open: live.size, checkedOut: checkedOut(), waiting: waiters.size }),
     close(closeTimeoutMs) {
       closing ??= shut(closeTimeoutMs);
       return closing;

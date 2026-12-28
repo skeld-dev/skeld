@@ -160,7 +160,7 @@ export interface CompletedContext {
 | `log`           | The request's logger, shared with its handler and its other hooks; each record carries `requestId`.   |
 | `requestId`     | The request's local id, a version 4 UUID, also sent as the `x-request-id` response header.            |
 
-Source: `packages/core/src/server/types.ts:439`
+Source: `packages/core/src/server/types.ts:440`
 
 ## CorsHeaderName
 
@@ -258,19 +258,19 @@ export interface ErrorContext {
 | `log`           | The request's logger, shared with its handler and its other hooks; each record carries `requestId`.   |
 | `requestId`     | The request's local id, a version 4 UUID, also sent as the `x-request-id` response header.            |
 
-Source: `packages/core/src/server/types.ts:459`
+Source: `packages/core/src/server/types.ts:460`
 
 ## ErrorHandler
 
 Turns a thrown value into the `HttpError` written to the client.
 
-The nearest scope's handler runs first and a value it throws goes to the parent's; a result that is not an `HttpError` with a status is written as 500 `INTERNAL`.
+The nearest scope's handler runs first and a value it throws goes to the parent's; a result that is not an `HttpError` with a status is written as 500 `INTERNAL`. A fault skeld raised, such as a response mismatch or a refused redirect, never reaches it and is always the fixed 500.
 
 ```ts
 export type ErrorHandler = (error: unknown, context: ErrorContext) => HttpError | Promise<HttpError>;
 ```
 
-Source: `packages/core/src/server/types.ts:510`
+Source: `packages/core/src/server/types.ts:513`
 
 ## GatedHandler
 
@@ -284,7 +284,7 @@ export type GatedHandler<C extends ContractRoutes, K extends keyof C, A extends 
 ) => RouteReply<C[K]> | Promise<RouteReply<C[K]>>;
 ```
 
-Source: `packages/core/src/server/types.ts:304`
+Source: `packages/core/src/server/types.ts:305`
 
 ## GatedHandlers
 
@@ -296,7 +296,7 @@ export type GatedHandlers<C extends ContractRoutes, A extends AccessTypes> = {
 };
 ```
 
-Source: `packages/core/src/server/types.ts:309`
+Source: `packages/core/src/server/types.ts:310`
 
 ## GatedRequest
 
@@ -314,13 +314,13 @@ export interface GatedRequest<R extends RouteDefinition, A extends AccessTypes> 
 | `principal` | The admitted principal: `undefined` on a `'public'` route, `null` on an `'optional'` one without a credential.    |
 | `grant`     | The grant of the route's policy action: `undefined` unless the route names a policy, `never` for an unknown name. |
 
-Source: `packages/core/src/server/types.ts:293`
+Source: `packages/core/src/server/types.ts:294`
 
 ## Handler
 
 The function that serves one route of a contract.
 
-A thrown value goes to the scope's error handlers; with none, an `HttpError` is written as its error body and anything else as 500 `INTERNAL`.
+A thrown value other than a fault skeld raised goes to the scope's error handlers; with none, an `HttpError` is written as its error body and anything else as 500 `INTERNAL`.
 
 ```ts
 export type Handler<C extends ContractRoutes, K extends keyof C> = (
@@ -328,7 +328,7 @@ export type Handler<C extends ContractRoutes, K extends keyof C> = (
 ) => RouteReply<C[K]> | Promise<RouteReply<C[K]>>;
 ```
 
-Source: `packages/core/src/server/types.ts:275`
+Source: `packages/core/src/server/types.ts:276`
 
 ## Handlers
 
@@ -338,7 +338,7 @@ One handler per route name of a contract.
 export type Handlers<C extends ContractRoutes> = { readonly [K in keyof C]: Handler<C, K> };
 ```
 
-Source: `packages/core/src/server/types.ts:280`
+Source: `packages/core/src/server/types.ts:281`
 
 ## HookName
 
@@ -348,7 +348,7 @@ The hook names `addHook` accepts.
 export type HookName = 'onRequest' | 'preHandler' | 'onSend' | 'onResponse' | 'onError';
 ```
 
-Source: `packages/core/src/server/types.ts:513`
+Source: `packages/core/src/server/types.ts:516`
 
 ## ListeningAddress
 
@@ -368,7 +368,7 @@ export interface ListeningAddress {
 | `port` | The bound port.                                                           |
 | `url`  | The base URL, as in `http://127.0.0.1:3000`; an IPv6 host is in brackets. |
 
-Source: `packages/core/src/server/types.ts:592`
+Source: `packages/core/src/server/types.ts:595`
 
 ## ListenOptions
 
@@ -386,11 +386,11 @@ export interface ListenOptions {
 | `port` | The TCP port, from 0 to 65535; 0 picks a free one.                     |
 | `host` | The address to bind; an empty string is refused (default `127.0.0.1`). |
 
-Source: `packages/core/src/server/types.ts:581`
+Source: `packages/core/src/server/types.ts:584`
 
 ## OnErrorHook
 
-A hook that observes a failed request's error before the error handlers run.
+A hook that observes a failed request's error, a fault skeld raised included, before the error handlers run.
 
 It cannot change the reply; a throw is logged as `skeld.hook.error`.
 
@@ -398,7 +398,7 @@ It cannot change the reply; a throw is logged as `skeld.hook.error`.
 export type OnErrorHook = (context: ErrorContext, error: unknown) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:504`
+Source: `packages/core/src/server/types.ts:506`
 
 ## OnRequestHook
 
@@ -410,7 +410,7 @@ A hook run after routing and before the body is read.
 export type OnRequestHook = (context: RequestContext) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:484`
+Source: `packages/core/src/server/types.ts:485`
 
 ## OnResponseHook
 
@@ -422,33 +422,33 @@ A throw is logged as `skeld.hook.error` and changes nothing; it does not run aft
 export type OnResponseHook = (context: CompletedContext) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:499`
+Source: `packages/core/src/server/types.ts:501`
 
 ## OnSendHook
 
-A hook that observes the serialized payload before it is written; it can set headers but never change the payload.
+A hook that observes every reply the route's handler returns before it is written; it can set headers, never change the payload.
 
-Its return value is ignored; a throw goes to the error path.
+The payload is the serialized text, `''` without a body; a throw takes the error path. It does not run for a hook's `context.send`, an error body, a refusal or a timeout.
 
 ```ts
 export type OnSendHook = (context: ResponseContext, payload: string) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:494`
+Source: `packages/core/src/server/types.ts:496`
 
 ## OutgoingHeaders
 
 Response headers to set, by name.
 
-A `ReservedHeaderName` (framing, connection, `set-cookie`, `access-control-*`, `x-request-id`) fails to compile as a lower-case key; in any letter case at runtime it is answered with the fixed 500.
+A key whose value is `undefined` sets nothing. A `ReservedHeaderName` (framing, connection, `set-cookie`, `access-control-*`, `x-request-id`) fails to compile as a lower-case key; in any letter case at runtime it is answered with the fixed 500.
 
 ```ts
-export type OutgoingHeaders = { readonly [name: string]: string | number | readonly string[] } & {
+export type OutgoingHeaders = { readonly [name: string]: string | number | readonly string[] | undefined } & {
   readonly [K in ReservedHeaderName]?: never;
 };
 ```
 
-Source: `packages/core/src/server/types.ts:209`
+Source: `packages/core/src/server/types.ts:210`
 
 ## PartKey
 
@@ -462,7 +462,7 @@ export type PartKey<R extends RouteDefinition, P extends RequestPart> = R extend
   : never;
 ```
 
-Source: `packages/core/src/server/types.ts:214`
+Source: `packages/core/src/server/types.ts:215`
 
 ## Plugin
 
@@ -472,7 +472,7 @@ A function that declares routes, hooks and plugins on the child scope it is give
 export type Plugin<A extends AccessTypes = NoAccess> = (scope: Scope<A>) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:572`
+Source: `packages/core/src/server/types.ts:575`
 
 ## PreHandlerHook
 
@@ -484,7 +484,7 @@ It never runs for a refused request; `context.send` replies and skips the handle
 export type PreHandlerHook = (context: ValidatedContext) => void | Promise<void>;
 ```
 
-Source: `packages/core/src/server/types.ts:489`
+Source: `packages/core/src/server/types.ts:490`
 
 ## RawCookies
 
@@ -534,7 +534,7 @@ export interface RawReply {
 | `headers` | Headers to set on the reply; a reserved name of `OutgoingHeaders` makes `send` throw `Error` before anything is set. |
 | `payload` | The body, written as given; without it the reply has no body.                                                        |
 
-Source: `packages/core/src/server/types.ts:348`
+Source: `packages/core/src/server/types.ts:349`
 
 ## RegisterOptions
 
@@ -550,7 +550,7 @@ export interface RegisterOptions {
 | ------ | ------------------------------------------------------------------------------------------------------ |
 | `name` | The plugin's name in boot errors (default the function's name, or `plugin #<n>` for an anonymous one). |
 
-Source: `packages/core/src/server/types.ts:575`
+Source: `packages/core/src/server/types.ts:578`
 
 ## ReservedHeaderName
 
@@ -609,11 +609,11 @@ export interface RequestContext {
 | `setCookie`     | Sets a cookie on the response, replacing a pending one of the same name, path and domain.             |
 | `send`          | Replies at once; later hooks and the handler do not run.                                              |
 
-Source: `packages/core/src/server/types.ts:358`
+Source: `packages/core/src/server/types.ts:359`
 
 ## ResponseContext
 
-What an `onSend` hook receives.
+What an `onSend` hook receives, before the response head is finished: a header or cookie set here is sent.
 
 ```ts
 export interface ResponseContext {
@@ -647,7 +647,7 @@ export interface ResponseContext {
 | `setHeader`     | Sets a header on the response.                                                                        |
 | `setCookie`     | Sets a cookie on the response, replacing a pending one of the same name, path and domain.             |
 
-Source: `packages/core/src/server/types.ts:405`
+Source: `packages/core/src/server/types.ts:406`
 
 ## RouteReply
 
@@ -676,7 +676,7 @@ export type RouteReply<R extends RouteDefinition> = {
 }[keyof R['responses']];
 ```
 
-Source: `packages/core/src/server/types.ts:252`
+Source: `packages/core/src/server/types.ts:253`
 
 ## RouteRequest
 
@@ -714,7 +714,7 @@ export interface RouteRequest<R extends RouteDefinition> {
 | `requestId`     | The request's local id, a version 4 UUID, also sent as the `x-request-id` response header.                  |
 | `classified`    | Pairs a request part, or one declared key of it, with the route's own schema for that part, for a log call. |
 
-Source: `packages/core/src/server/types.ts:221`
+Source: `packages/core/src/server/types.ts:222`
 
 ## RoutesOptions
 
@@ -740,7 +740,7 @@ export interface RoutesOptions<C extends ContractRoutes> {
 | `csrf`            | The cross-site check of these routes, replacing the server's `csrf` whole, never merged.                         |
 | `csrfExempt`      | Route names the cross-site check skips, such as a webhook that proves its sender another way.                    |
 
-Source: `packages/core/src/server/types.ts:314`
+Source: `packages/core/src/server/types.ts:315`
 
 ## Scope
 
@@ -784,7 +784,7 @@ export interface Scope<A extends AccessTypes = NoAccess> {
 | `setErrorHandler` | Sets this scope's error handler.                                                                                         |
 | `register`        | Adds a plugin, which `listen` or a worker's `start` runs in order with a child scope of this one.                        |
 
-Source: `packages/core/src/server/types.ts:519`
+Source: `packages/core/src/server/types.ts:522`
 
 ## Server
 
@@ -804,7 +804,7 @@ export interface Server<A extends AccessTypes = NoAccess> extends Scope<A> {
 | `close`    | Stops accepting connections and resolves once every open one has closed.                          |
 | `logStats` | Returns this server's log counts; never throws, before `listen` and after `close` too.            |
 
-Source: `packages/core/src/server/types.ts:602`
+Source: `packages/core/src/server/types.ts:605`
 
 ## ServerOptions
 
@@ -882,7 +882,7 @@ export interface ValidatedContext extends RequestContext {
 | `query`  | The validated query parameters. |
 | `body`   | The validated body.             |
 
-Source: `packages/core/src/server/types.ts:395`
+Source: `packages/core/src/server/types.ts:396`
 
 ## createServer
 

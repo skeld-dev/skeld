@@ -1,6 +1,7 @@
 // Does:  Parses a PostgreSQL database's options into the frozen target its connections are opened from.
 // Holds: No refusal holds text from the URL, naming a parameter by a fixed list or position; no PG variable is read.
 
+import { X509Certificate } from 'node:crypto';
 import { isIP } from 'node:net';
 import { BootError } from '@skeld/core/boot-error';
 import { expose, Secret } from '@skeld/core/secret';
@@ -79,6 +80,8 @@ const UNSUPPORTED =
 
 const DNS_NAME = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.?$/;
 const PORT = /^[0-9]{1,5}$/;
+// Why: X509Certificate reads only the first certificate of its text, so a bundle is cut before each BEGIN line.
+const CERTIFICATE_START = /^(?=-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----)/m;
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 function refuse(option: string, what: string): BootError {
@@ -210,6 +213,22 @@ function parseQuery(search: string): Parameters {
   };
 }
 
+// Does:  Tells whether the text holds at least one PEM certificate and every certificate it begins parses.
+function holdsCertificates(pem: string): boolean {
+  // Why: A file saved as UTF-8 with a byte order mark keeps it as U+FEFF, and Node's TLS trusts such a certificate.
+  const text = pem.startsWith('\uFEFF') ? pem.slice(1) : pem;
+  const blocks = text.split(CERTIFICATE_START).filter((block) => CERTIFICATE_START.test(block));
+  try {
+    for (const block of blocks) {
+      new X509Certificate(block);
+    }
+  } catch {
+    // Why: The parser's error says only that a block is no certificate, which the refusal says without its text.
+    return false;
+  }
+  return blocks.length > 0;
+}
+
 function parseCa(ca: unknown): readonly string[] | null {
   if (ca === undefined) {
     return null;
@@ -217,6 +236,9 @@ function parseCa(ca: unknown): readonly string[] | null {
   const list: readonly unknown[] = Array.isArray(ca) ? ca : [ca];
   if (!list.every((entry) => typeof entry === 'string')) {
     throw refuse('tls.ca', 'must be a PEM string or an array of them');
+  }
+  if (list.length === 0 || !list.every(holdsCertificates)) {
+    throw refuse('tls.ca', 'must hold a PEM certificate in every entry, and each certificate must parse');
   }
   return Object.freeze(list.slice());
 }

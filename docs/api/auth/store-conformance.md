@@ -18,7 +18,7 @@ export interface ConformanceReport {
 | `failed`  | The cases that failed, with what was observed. |
 | `skipped` | The cases that could not run on this target.   |
 
-Source: `packages/auth/src/store-conformance/types.ts:25`
+Source: `packages/auth/src/store-conformance/types.ts:28`
 
 ## ConformanceTarget
 

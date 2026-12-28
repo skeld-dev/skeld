@@ -99,6 +99,7 @@ Its message is fixed by its code; what the database said is read only through `e
 
 ```ts
 export class DataError extends HttpError {
+  override readonly name = 'DataError';
   declare readonly code: DataErrorCode;
   declare readonly status: 503 | null;
   readonly sqlState: string | null;
@@ -128,4 +129,4 @@ export function exposeDetail(error: DataError): DatabaseDetail | null;
 exposeDetail(new DataError('QUERY_FAILED'));
 ```
 
-Source: `packages/data/src/data-error/data-error.ts:83`
+Source: `packages/data/src/data-error/data-error.ts:84`

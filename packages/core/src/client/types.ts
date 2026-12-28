@@ -461,17 +461,25 @@ export type FetchStatus =
   | 598
   | 599;
 
-/** What a route call takes: each request part the route declares, in its JSON form. */
+/** What a route call takes: each declared request part in its JSON form; a query or headers with no required field may be left out. */
 export type CallInput<R extends RouteDefinition> = (R extends { readonly params: infer S extends Schema }
   ? { readonly params: Wire<S> }
   : unknown) &
-  (R extends { readonly query: infer S extends Schema } ? { readonly query: Wire<S> } : unknown) &
-  (R extends { readonly headers: infer S extends Schema } ? { readonly headers: Wire<S> } : unknown) &
+  (R extends { readonly query: infer S extends Schema }
+    ? Record<never, never> extends Wire<S>
+      ? { readonly query?: Wire<S> }
+      : { readonly query: Wire<S> }
+    : unknown) &
+  (R extends { readonly headers: infer S extends Schema }
+    ? Record<never, never> extends Wire<S>
+      ? { readonly headers?: Wire<S> }
+      : { readonly headers: Wire<S> }
+    : unknown) &
   (R extends { readonly body: infer S extends Schema } ? { readonly body: Wire<S> } : unknown);
 
 /**
  * What a route call resolves with: the status, the headers and the body.
- * For a status the contract declares with a schema the body has passed its check; for any other it is unchecked.
+ * A status declared with a schema has a checked body, one declared `null` has `null`; any other body is unchecked.
  */
 export type CallResult<R extends RouteDefinition> =
   | {
@@ -492,14 +500,16 @@ export type CallResult<R extends RouteDefinition> =
 
 /**
  * The function a client gives for one route.
- * It resolves for every status from 200 to 599; it rejects with HttpError `NETWORK`, `TIMEOUT`, `INVALID_RESPONSE` or `RESPONSE_TOO_LARGE`.
+ * It resolves for every status from 200 to 599 but a redirect (301, 302, 303, 307, 308); `createClient` lists the codes it rejects with.
  */
 export type RouteCall<R extends RouteDefinition> = R extends
   | { readonly params: Schema }
   | { readonly query: Schema }
   | { readonly headers: Schema }
   | { readonly body: Schema }
-  ? (input: CallInput<R>, options?: CallOptions) => Promise<CallResult<R>>
+  ? Record<never, never> extends CallInput<R>
+    ? (input?: CallInput<R>, options?: CallOptions) => Promise<CallResult<R>>
+    : (input: CallInput<R>, options?: CallOptions) => Promise<CallResult<R>>
   : (input?: Empty, options?: CallOptions) => Promise<CallResult<R>>;
 
 /** A typed client: one `RouteCall` per route name of the contract. */
